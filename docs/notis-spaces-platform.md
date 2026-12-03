@@ -633,6 +633,16 @@ export `SpaceView` exactly. Shadow DOM provides style isolation only, not isolat
 from same-origin JavaScript or credentials. Current backend access, declared
 actions, record context and receipts remain enforced on the supported API path.
 
+Built CSS is self-contained: the CLI and backend refuse residual top-level CSS
+imports before verification or publication, including imports in older saved
+builds. Local and Tailwind imports in editable source remain supported when the
+bundler resolves them into the output. The guard reads CSS tokens so comments,
+quoted examples and declaration data keep their ordinary behavior. Built stylesheets
+must use UTF-8. A UTF-8 BOM is accepted and takes precedence over an encoding
+declaration; without it, a leading charset declaration must name UTF-8. Invalid
+bytes or a different declared encoding require a fresh UTF-8 build. Validation
+preserves accepted artifact bytes unchanged.
+
 The host separates presentation selection, authenticated session and transport
 credential lifetime. Selection or a token refresh within the same login preserves
 drafts; a changed account, record, release or access scope retires the old
