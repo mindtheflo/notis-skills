@@ -3307,9 +3307,15 @@ A read the envelope's statement timeout cancels (57014) fails with the tool's `e
 "This read took too long" message and `code: 'read_timeout'` (kept across isolated frames by
 `spaceActionFailureDetails`), instead of the generic action failure, so a view can tell a timeout apart and
 retry it (SEO Overview asks again 4 s later, at most twice). A provider call that is still rate limited
-(PostForMe) fails the same way with `error_code: rate_limited` and the bridge throws `code: 'rate_limited'`
-with the reader's "Too many requests" message, for reads and writes alike, since the call did not run.
-Any other failed action keeps the generic message.
+(PostForMe, or a Custom MCP read, or a Custom MCP call Notis held back unsent) fails the same way with
+`error_code: rate_limited` and the bridge throws `code: 'rate_limited'` with the reader's "Too many requests"
+message, for reads and writes alike, since the call took no effect. A Custom MCP write its provider itself
+rate limited may still have gone through (`server/lib/custom_mcp_rate_limit.py`): it fails with
+`error_code: rate_limited_unconfirmed`, the bridge refreshes the page's lists like after a write and throws that
+code with a message asking the person to check before trying again, and a view never sends it again on its own.
+A 429 that breaks the transport instead (an HTTP error raised, no result) names the limit only for a read; a
+write stays `unknown`, as any transport failure, and the bridge keeps checking it. A render treats both codes as load
+(`render_read_failed`, retryable), never as a refusal. Any other failed action keeps the generic message.
 
 Envelope versions retain their original rules; newer authoring does not broaden an older saved grant.
 The current version admits reviewed native index expressions and predicates, plus the stock `pg_trgm` 1.6 GIN
