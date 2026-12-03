@@ -489,15 +489,16 @@ automation, and turning a Site off revokes it at once.
   to report the data preserved before the Team preflight; any failure returns
   409 `space_account_preservation_required` before anything irreversible.
   `purge_notis_account_spaces` runs before the account rows are removed.
-  Once the public account is absent, `prepare_notis_account_storage_cleanup`
+  Once the public account is absent, `scan_notis_account_storage_cleanup`
   binds the ready recovery job to its linked Auth identity. Surviving resource
   references retain their files under service ownership; the backend removes
   remaining owned files through the Storage API, rechecks the inventory, and
   only then deletes the login. The same cleanup runs during recovery. Never
   delete Storage metadata directly: that leaves the underlying bytes behind.
-  This service-only RPC has a 60-second function-level `statement_timeout`;
-  PostgREST hoists it for this call without changing other API query limits.
-  Reload the PostgREST schema cache after changing that function setting.
+  The scan cannot finish in one API statement for a large account, so each
+  service-only call stops after about 3 seconds of reading surviving rows and
+  returns a cursor the backend passes back; it releases files for removal only
+  after the whole scan, and rescans for files added after the scan began.
 
 - **Space Store** (`server/lib/space_store.py`, `store-*` operations,
   `notis spaces store ...`): any current Editor publishes a Space with its
