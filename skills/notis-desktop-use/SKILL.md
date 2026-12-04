@@ -21,7 +21,7 @@ runs on the user's `local_shell`.
 Peekaboo controls the user's physical Mac, so every command must run on the
 **local shell** (the Notis desktop bridge), never the Cloud Computer. Shell
 calls default to `sandbox_shell` — if you skip this step your `peekaboo`
-command runs in `/vercel/sandbox`, where Peekaboo does not exist and cannot
+command runs in the Cloud Computer's `/home/user`, where Peekaboo does not exist and cannot
 touch the Mac.
 
 **Before any `peekaboo` command, call `set_shell_mode` with
@@ -42,7 +42,7 @@ touch the Mac.
   use) in settings, then stop. Do **not** run `peekaboo` in the sandbox and do
   **not** fall back to the browser tools to fake desktop control.
 
-Never `cd /vercel/sandbox` or assume a sandbox working directory — run
+Never `cd /home/user` (the Cloud Computer's home folder) or assume a sandbox working directory — run
 `peekaboo` directly on the local shell.
 
 Codex and Claude agents in the Cloud Computer have no `set_shell_mode`. Skip
@@ -216,10 +216,10 @@ control instead.
 - Do not run `peekaboo` before calling `set_shell_mode` with `local_shell`
   (Codex and Claude agents in the Cloud Computer: run it through
   `LOCAL_NOTIS_RUN_DESKTOP_SHELL` instead). The
-  default `sandbox_shell` runs it in `/vercel/sandbox`, where Peekaboo does not
+  default `sandbox_shell` runs it in the Cloud Computer's `/home/user`, where Peekaboo does not
   exist — the command "fails" and looks like a permissions problem when it
   isn't.
-- Do not `cd /vercel/sandbox` (or any sandbox path) and do not assume a sandbox
+- Do not `cd /home/user` (or any sandbox path) and do not assume a sandbox
   working directory. Run `peekaboo` directly on the local shell.
 - Do not install Peekaboo (no `brew install`, no downloads, no `~/bin` probes).
   The Notis desktop app already installed and manages it on your `PATH`.

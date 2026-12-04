@@ -1141,19 +1141,20 @@ export default defineSpace({ name: 'Video', entry: './view.tsx', cloudComputer: 
   answers `cloud_computer_usage_unrecorded` (502, `ran: true`, not retryable) without its result.
 - **Limits.** Commands up to 16384 characters, `timeout_ms` 1000 to 720000 (default 60000),
   `max_output_length` up to 200000 (default 20000), `cwd` and upload paths normalized inside
-  `/vercel/sandbox`, upload `mode` 0 to 0o777, `request_id` 8 to 200 of `A-Z a-z 0-9 . _ : -`.
+  `/home/user` (the Cloud Computer's home folder; a `/vercel/sandbox` path from before 2026-12 is
+  read as the same path there), upload `mode` 0 to 0o777, `request_id` 8 to 200 of `A-Z a-z 0-9 . _ : -`.
   Commands, paths and `utf-8` upload content must be valid Unicode text (a lone surrogate is a
   400, `invalid_cloud_computer_request`). Results carry only `status`, `stdout`, `stderr`,
   `exit_code`, `message`, `code`, `truncated` (run) or `status`, `path`, `size` (upload).
 - **Space folder.** Each Space has one folder per machine, named by id:
-  `/vercel/sandbox/spaces/<space_id>/` on the Cloud Computer and
+  `/home/user/spaces/<space_id>/` on the Cloud Computer and
   `~/Documents/Notis/spaces/<space_id>/` on the Desktop, each with `files/ build/ tmp/ source/` and
   `.notis/space.json` (the readable label), plus a readable shortcut under `spaces/by-name/`
   (`server/lib/space_folders.py`, `server/lib/sandbox_space_process.py`). A person may map a Space to
   an existing folder instead (`space_folder_mappings`, per person, Space and target), set with
   `notis spaces folder` through `POST /portal_spaces/space-folder`
   (`get`, `set`, `clear`; Editors only; CLI tokens allowed). `run` without `cwd` still starts in
-  `/vercel/sandbox`; `cwd: { space: '<relative>' }` starts inside the Space folder, and every Space
+  `/home/user`; `cwd: { space: '<relative>' }` starts inside the Space folder, and every Space
   run, service and preview gets `NOTIS_SPACE_DIR` and `NOTIS_SPACE_ID`. The `folder` operation reads
   `{ path, canonical_path, mapped }`. The shell tool takes `space_id` for the same folder from a
   conversation, on the Cloud Computer and (through the bridge's `action.space`) on the Desktop. When
@@ -1180,7 +1181,7 @@ export default defineSpace({ name: 'Video', entry: './view.tsx', cloudComputer: 
   the file in 8 MiB reads with an incremental SHA-256 (`portal/src/lib/sha256Stream.ts`), sends 4
   parts at a time and exposes `uploadProgress` (`preparing`, `sending`, `finishing`). The CLI side
   is `notis cc push` and `notis cc pull` through `POST /portal_spaces/cloud-transfer` (CLI tokens
-  allowed; also a full folder inside /vercel/sandbox on the person's own machine). `import` (`url`,
+  allowed; also a full folder inside /home/user on the person's own machine). `import` (`url`,
   `dest: { space: 'files/name' }`, optional `sha256`, `overwrite`) and the shell tool's
   `LOCAL_NOTIS_UPLOAD_SANDBOX_FILE` with `url` run a stdlib downloader on the machine that resumes
   with Range and checks the sha256 before it replaces the file. Sessions live in
@@ -1191,7 +1192,7 @@ export default defineSpace({ name: 'Video', entry: './view.tsx', cloudComputer: 
   `{ space }`, optional `ready` path, default `/`). They are part of the approved revision: other
   code needs a new approval before its services start. The on-machine controller writes each
   definition into `.notis/services/` of the Space folder and a registry entry
-  `/vercel/sandbox/.notis/services/<space_id>--<service_id>.json` (`port`, `pid`, `status`,
+  `/home/user/.notis/services/<space_id>--<service_id>.json` (`port`, `pid`, `status`,
   `ready_path`), gives the service `PORT` (4100 to 4899, 127.0.0.1 only), `NOTIS_SPACE_DIR`,
   `NOTIS_SPACE_ID` and `NOTIS_SERVICE_ID`, waits up to 10 minutes for its ready path, restarts it
   after a crash (several crashes answer `failed`, reason `exited`) and starts it again after the
@@ -1223,7 +1224,7 @@ export default defineSpace({ name: 'Video', entry: './view.tsx', cloudComputer: 
   ([gate](cloud-computer-gate.md)).
 - **Jobs.** `run` with `detach: true` starts the command in the background and answers at once with
   `{ job_id, job }`; `timeout_ms` for a job is 1000 to 21600000 (default 3600000). A job runs under a
-  machine-side runner in `/vercel/sandbox/.notis/jobs/<job_id>/` (output, exit code, cancel and
+  machine-side runner in `/home/user/.notis/jobs/<job_id>/` (output, exit code, cancel and
   timeout marks; `server/lib/sandbox_jobs.py`) and holds a job lease until it ends, so the machine
   stays up while it runs. `job.status`, `job.logs` (`offset`, up to 200000 bytes, answers `text`,
   `next_offset`, `eof`) and `job.cancel` (TERM then KILL to its process group) read and stop it;
@@ -1664,7 +1665,7 @@ Portal Skill editor; every Space that links it sees the edit.
 The other copies are generated materializations, not additional sources:
 
 - `space-source/` releases are immutable published source snapshots.
-- `/vercel/sandbox/.notis/skills/<skill>/` is the account's synchronized runtime
+- `/home/user/.notis/skills/<skill>/` is the account's synchronized runtime
   materialization of the Skill bundle.
 - Claude, Codex, and other local-agent skill directories are symlinks or sync
   targets rooted in that account materialization.
@@ -2223,7 +2224,7 @@ sandbox also gets `NOTIS_CONDUCTOR_DEV_POOL_CONTEXT_JWT`, signed over all 50
 origins; `dev.sh` uses it for slots above `3030`, so a branch whose dev Portal
 still accepts only four origins keeps working on the first four slots. `dev.sh`
 atomically leases one entry per worktree under
-`/vercel/sandbox/.notis/workspaces/dev-port-leases.json` (on boat from the top
+`/home/user/.notis/workspaces/dev-port-leases.json` (on boat from the top
 slot down, because the preview registry hands slots out from the bottom up),
 exports the familiar `CONDUCTOR_PORT` plus `CONDUCTOR_PUBLIC_URL`, and treats
 that port as strict: a public slot can never silently fall back to an
