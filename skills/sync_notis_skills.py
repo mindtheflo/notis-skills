@@ -41,6 +41,7 @@ from server.lib.curated_skill_channels import (
     get_curated_skill_channel_field,
 )
 from server.lib.curated_skill_metadata import (
+    canonical_repo_skill_name,
     feature_flag_from_skill_md,
     required_entitlements_from_skill_md,
     validate_metadata_key,
@@ -82,20 +83,6 @@ ANTHROPICS_TARBALL_MAX_BYTES = 128 * 1024 * 1024
 
 NOTIS_SKILL_CREATOR_NAME = "notis-skill-creator"
 UPSTREAM_SKILL_CREATOR_NAME = "skill-creator"
-RENAMED_REPO_SKILLS = {
-    "notis-apps": "notis-spaces",
-    UPSTREAM_SKILL_CREATOR_NAME: NOTIS_SKILL_CREATOR_NAME,
-    # notis-my-computer-use was renamed to notis-desktop-use; this maps the old
-    # curated_skills row (keyed on the legacy name) onto the renamed folder so the
-    # sync updates the existing OpenAI skill + row name in place rather than
-    # orphaning the old one or minting a duplicate.
-    "notis-my-computer-use": "notis-desktop-use",
-}
-
-
-def canonical_repo_skill_name(name: str) -> str:
-    """Return the current repo-maintained skill name for old aliases."""
-    return RENAMED_REPO_SKILLS.get(name, name)
 
 
 def adapt_skill_md(content: str) -> str:
