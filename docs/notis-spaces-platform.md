@@ -1070,8 +1070,9 @@ export default defineSpace({ name: 'Video', entry: './view.tsx', cloudComputer: 
   owner's or a grant issuer's. Sites, link bearers, CLI-scoped tokens
   (`cloud_computer_portal_only`), agent renders and verification harnesses never get it; the
   viewer must be a current Editor. Dispatch runs in `server/lib/space_cloud_computer.py`: a shell
-  call syncs the viewer's skills first (Conductor runs `workspaces-shared` scripts), and a file
-  write never starts a stopped cloud computer. Out of credits answers `credit_cap_reached`
+  call first copies only the Space's own Skills to `space-skills/<space id>/` (Conductor runs
+  `workspaces-shared` scripts), never the viewer's personal Skills, and skips the copy while a
+  fingerprint shows the same Skills and versions; a file write never starts a stopped cloud computer. Out of credits answers `credit_cap_reached`
   (402); a credit check that cannot be read never refuses the run (billing outages fail open,
   #2494). A run whose charge could not be recorded is audited as `billing_failed_after_run` and
   answers `cloud_computer_usage_unrecorded` (502, never run again for that request).
