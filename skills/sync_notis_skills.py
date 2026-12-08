@@ -69,7 +69,14 @@ DEFAULT_OUR_SKILLS = {
     name
     # notis-desktop-use is intentionally NOT default: experimental, opt-in,
     # and additionally gated by the desktop_control entitlement.
-    for name in ("notis-spaces", "notis-automation", "notis-browser-control", "notis-cli", "notis-query")
+    for name in (
+        "notis-spaces",
+        "notis-automation",
+        "notis-browser-control",
+        "notis-cli",
+        "notis-query",
+        "notis-work-in-comment",
+    )
     if name in OUR_SKILLS
 }
 ANTHROPICS_SKILL_NAMES = ["docx", "pdf", "pptx", "xlsx"]

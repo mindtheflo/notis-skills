@@ -267,10 +267,10 @@ which have historically differed between server producers. An unchanged payload
 and unchanged local folder do not rewrite skills. Bundled asset changes invalidate
 the fingerprint; failed writes are never cached.
 
-The CLI also owns three base skills: `notis-spaces`, `notis-query`, and
-`notis-cli`. The npm package and the Desktop build both ship them, and every CLI
-launch and Desktop refresh reconciles their canonical copies under
-`~/.notis/skills/base/` and links all three into the supported agent roots.
+The CLI also owns four base skills: `notis-spaces`, `notis-query`, `notis-cli`,
+and `notis-work-in-comment`. The npm package and the Desktop build both ship
+them, and every CLI launch and Desktop refresh reconciles their canonical copies
+under `~/.notis/skills/base/` and links all four into the supported agent roots.
 The newest copy wins: each shipped folder carries `.notis-base-skill.json`, whose
 `stamp` is the commit time of the newest commit that changed that skill (merges
 included, so a promotion counts). A shipped copy replaces the installed one only
@@ -297,7 +297,7 @@ Key files:
 - `packages/cli/src/runtime/skill-sync/local-scanner.ts` - top-level local skill gather, dedupe, hashing, bundle creation, scoped writes, and sync state
 - `packages/cli/src/runtime/skill-sync/symlink-manager.ts` - Notis, Claude Code, Cursor, and Codex account-skill link reconciliation
 - `packages/cli/scripts/build-scaffolds.js` - copies canonical base skills from `server/skills`, bundles the TypeScript sync engine, and builds the immutable coding-agent hook runtime for npm
-- `electron/src/cli-skill-sync.ts` - Desktop invocation of the webpack-bundled CLI-owned sync engine; Forge also packages the three canonical base-skill folders as read-only resources
+- `electron/src/cli-skill-sync.ts` - Desktop invocation of the webpack-bundled CLI-owned sync engine; Forge also packages the four canonical base-skill folders as read-only resources
 
 Server endpoints live in `server/routers/portal_skills/_1_code/entry.py`:
 
@@ -554,7 +554,7 @@ relinked skills; the next full pass settles a name it could not see collide. `re
 to the skill's exact folder, whatever its name, and leaves a link of the same
 name that points at another existing skill folder of the mirror (a native
 skill's readable link). A native skill never takes the name of a base skill
-(`notis-spaces`, `notis-query`, `notis-cli`).
+(`notis-spaces`, `notis-query`, `notis-cli`, `notis-work-in-comment`).
 
 The Cloud Computer names links by the same rule, through a Python copy of
 `readableNativeLinkName` and `planAgentLinkNames` in
@@ -597,7 +597,7 @@ invalid YAML and can make a readable file invisible to an agent's skill parser.
 1. Fetch sync settings from `POST /portal_skills/sync-settings`.
 2. Use its server-verified `user_id` as the canonical local scope, falling back to JWT `sub` only for an older server that does not return it.
 3. Remove Notis-managed agent links that point into another account's mirror, and clear the other accounts' verified agent links (linking runs only). For an Electron repeating invocation with `sync_enabled` false, stop here without changing either account mirror or current-account links.
-4. Pull Portal skills from `POST /portal_skills/sync-pull` and exclude the three CLI-owned base names.
+4. Pull Portal skills from `POST /portal_skills/sync-pull` and exclude the four CLI-owned base names.
 5. Detect deliberate per-agent deletions from matching verified-link evidence before any gather; refresh and conditionally save those removals. When the verified id differs from JWT `sub`, gather the former auth-sub mirror into the canonical mirror and reuse matching prior sync state, backing up conflicts.
 6. Gather top-level local skills into the scoped mirror and dedupe conflicts, while treating the base root as externally managed.
 7. Scan scoped local skills, excluding base skills, and compute folder hashes.
@@ -685,7 +685,7 @@ When a skill does not appear locally:
 7. Check whether a non-symlink entry blocks the desired path in `~/.codex/skills`, `~/.claude/skills`, or `~/.cursor/skills`.
 8. Check `~/.notis/skills/skill-dedupe-backups/` if a same-name local folder was not selected as canonical.
 
-For one of the three base skills, skip the cloud-row and target checks: verify
+For one of the four base skills, skip the cloud-row and target checks: verify
 the current CLI package contains `dist/base-skills/<name>/SKILL.md`, then inspect
 `~/.notis/skills/base/<name>` and the agent-root link.
 

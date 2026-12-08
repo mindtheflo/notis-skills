@@ -44,6 +44,8 @@ The most important guides are:
 - `notis://docs/notis-automation` for reminder and automation mutations
 - `notis://docs/notis-spaces` for Spaces: what they hold, sharing, the Store
   and installs
+- `notis://docs/notis-work-in-comment` for reading, writing, and monitoring
+  Space comments (`LOCAL_NOTIS_SPACE_COMMENT_THREADS`)
 - `notis://docs/notis-cli` when comparing the generic MCP workflow with the
   local CLI workflow
 
