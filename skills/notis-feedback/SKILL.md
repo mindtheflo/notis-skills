@@ -15,4 +15,4 @@ Use the shared [SDK context pattern](../notis-spaces/references/context.md) and 
 4. Read and answer comments only through `LOCAL_NOTIS_SPACE_COMMENT_THREADS` (`list`, `thread`, `reply`, `answer` and the other operations), never through a database query or a row write. When a person decided your question elsewhere, `answer` it with that decision so it stops waiting. Declare your band name when writing through the CLI; never archive a comment, that is the people's.
 5. Use the owning report or Space workflow for building, verification and authorized persistence. Feedback does not authorize executing proposals, deploying a Space or publishing a Store listing.
 
-For a new report, use the [reports guidance](../notis-spaces/references/reports.md) in `notis-spaces`. Plain HTML pages saved in Notis Notes do not support this SDK pattern.
+For a new report, use the [reports guidance](../notis-spaces/references/reports.md) in `notis-spaces`. HTML pages saved before in Notis Notes are retired and do not support this SDK pattern.
