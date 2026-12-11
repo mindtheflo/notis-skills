@@ -108,16 +108,16 @@ install it yourself.
 
 Run a **single** `peekaboo` invocation per shell call. Do **not** combine it
 with `&&`, `||`, `;`, pipes (`|`), redirects, or `cd`. Plain `peekaboo`
-commands auto-run on the local shell without an approval prompt; chained or
-piped commands lose that and get blocked or prompt the user. Parse output in a
-later step with `--json` instead of piping inline.
+commands skip login-shell initialization so they start faster and return clean
+JSON output; parse output in a later step with `--json` instead of piping
+inline.
 
 ```bash
-# Good — runs immediately:
+# Good — fast, clean output:
 peekaboo --version
 peekaboo see --json
 
-# Bad — chained/piped, will be blocked or prompt:
+# Bad — chained/piped:
 ~/bin/peekaboo --version || peekaboo --version
 peekaboo app list --json | python3 -c '...'
 ```
@@ -223,8 +223,8 @@ control instead.
   working directory. Run `peekaboo` directly on the local shell.
 - Do not install Peekaboo (no `brew install`, no downloads, no `~/bin` probes).
   The Notis desktop app already installed and manages it on your `PATH`.
-- Do not chain `peekaboo` with `&&`, `||`, `;`, pipes, redirects, or `cd`. One
-  plain command per call so it auto-runs without prompting.
+- Do not chain `peekaboo` with `&&`, `||`, `;`, pipes, redirects, or `cd`. Keep
+  one plain command per call so quoting, exit codes, and JSON output stay clean.
 - Do not bare-coordinate-click (`peekaboo click X,Y`). Use `--at` with a fresh
   exact-window snapshot or explicitly authorized `--foreground` targeting.
 - Do not repeatedly inspect a browser page that exposes no useful accessibility
