@@ -42,6 +42,7 @@ from server.lib.curated_skill_channels import (
 )
 from server.lib.curated_skill_metadata import (
     canonical_repo_skill_name,
+    description_from_skill_md as _description_from_skill_md,
     feature_flag_from_skill_md,
     required_entitlements_from_skill_md,
     validate_metadata_key,
@@ -363,10 +364,7 @@ def fetch_curated_skills_any(supabase, skill_names: list[str]) -> dict[str, dict
 
 def description_from_skill_md(skill_md: str | None, name: str) -> str:
     """Extract description from SKILL.md frontmatter or use default."""
-    if not skill_md or "---" not in skill_md:
-        return f"Skill: {name}"
-    m = re.search(r"description:\s*[\"']?([^\"'\n]+)", skill_md)
-    return m.group(1).strip() if m else f"Skill: {name}"
+    return _description_from_skill_md(skill_md, name)
 
 
 def parse_skill_ids(flag_value: str) -> dict[str, str]:
@@ -455,6 +453,9 @@ async def push_skill(
         elif name in OUR_SKILLS:
             update_fields["category"] = "Notis"
         update_fields["name"] = name
+        extracted_description = _description_from_skill_md(skill_md, "")
+        if extracted_description:
+            update_fields["description"] = extracted_description
         # Frontmatter is the source of truth for independent visibility and
         # billing policy. Omitted entitlements normalize to no extra gate;
         # legacy `skills` entries are dropped because Skills are all-tier.
