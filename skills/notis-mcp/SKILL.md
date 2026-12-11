@@ -31,6 +31,21 @@ does not have shell or Notis CLI access.
 Notis classifies effects server-side. Never infer that a target tool is
 read-only from its name.
 
+## Long-running work (MCP Tasks)
+
+For open-ended or multi-step work that belongs in a Notis conversation —
+research, building Space views, coordinating several connected apps, or work
+where Notis may need to ask the user a clarifying question — call `notis_ask`.
+
+- Clients declaring the `io.modelcontextprotocol/tasks` extension (MCP
+  `2026-07-28`) receive an MCP Task handle (`resultType: "task"`) immediately.
+  Poll `tasks/get` for status and final results, answer any `input_required`
+  prompts through `tasks/update`, or stop the work with `tasks/cancel`.
+- Clients without MCP Tasks receive the started conversation details
+  synchronously and can check it with `LOCAL_NOTIS_CONTROL_THREADS`.
+- Each Space also exposes its own MCP endpoint at `/spaces/{space_id}` for
+  calling that Space's API functions directly with the same MCP Tasks support.
+
 ## Skill-backed operating guides
 
 Notis publishes complex operating contracts as `notis://docs/*` MCP Resources.
