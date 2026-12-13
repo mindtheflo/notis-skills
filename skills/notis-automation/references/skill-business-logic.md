@@ -1,12 +1,16 @@
 ## The skill-as-business-logic pattern
 
-This is the core of the paradigm: **put logic in a skill, point an automation at it.**
-
-**Creating the skill: use `notis-skill-creator`.** Whenever the business logic needs to live in a new (or updated) skill, follow the `notis-skill-creator` skill — it is the source of truth for the authoring workflow: defining the `name`/`description`, structuring `SKILL.md` (and optional `scripts/`/`references/`/`assets/`), validating the frontmatter, and saving directly into Notis through the owning workflow’s create-or-update branch (preserving the existing exact skill id for updates and the complete bundle). Do not hand-roll skill creation here; defer to `notis-skill-creator` for the details, then come back and wire the automation to it.
+Use an existing skill when it covers the outcome. For new or changed reusable
+logic, follow `notis-skill-creator` to preserve the exact identity and bundle.
+Keep the trigger and delivery channel in automation settings. Put meaningful
+success criteria, permissions and recovery limits in the skill. If the run
+encounters a missing input, denied access or unusable result, report the
+specific problem. A private `report_run_problem` receipt, when available,
+does not replace telling the user about unresolved work.
 
 Worked example — "Every Monday, summarize last week's closed deals and post to Slack":
 
-1. **Logic → skill.** If no skill covers it, author one by following `notis-skill-creator` and saving it with `LOCAL_NOTIS_CREATE_SKILL`. The skill `SKILL.md` holds the real procedure: which database to query, how to filter to last week's closed deals, and the summary format.
+1. **Logic → skill.** If no skill covers it, author one by following `notis-skill-creator` and saving it through the authorized writer. The skill `SKILL.md` holds the real procedure: which database to query, how to filter to last week's closed deals, and the summary format.
 2. **Trigger + delivery → automation.** Create a `schedule` automation whose `prompt` cites the skill, and set the delivery channel on the `channel` field — not in the prompt:
 
    ```json

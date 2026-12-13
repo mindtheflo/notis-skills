@@ -89,7 +89,8 @@ Sandbox shell browser control:
   or connect to `9222` against their main browser. Chrome 136+ blocks it
   anyway and it endangers their live session.
 - Do not assume a sandbox browser can access local auth state.
-- Do not skip `agent-browser skills get core --full` before using the CLI.
+- Use the installed version’s `agent-browser skills get core --full` guidance.
+  Reuse it until the version changes.
 
 Read profile-and-state before browser startup; preserve the canonical profile and
 final state save. Then load the local or sandbox guide, never both by default.

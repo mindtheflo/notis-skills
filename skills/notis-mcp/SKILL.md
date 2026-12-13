@@ -14,8 +14,8 @@ does not have shell or Notis CLI access.
 
 1. Call `notis_list_toolkits` when you need to understand which integrations
    are connected or connectable.
-2. Call `notis_search_tools` with a concrete description of the complete task.
-   Use returned target tool names exactly.
+2. For missing capabilities, call `notis_search_tools` with the task. Reuse
+   the returned names, complete schemas and guides while they are current.
 3. When a result includes `required_resource_uri`, read that MCP Resource
    before constructing the target call. If the client cannot read MCP
    Resources, call `notis_fetch` with the same URI.
@@ -33,9 +33,9 @@ read-only from its name.
 
 ## Long-running work (MCP Tasks)
 
-For open-ended or multi-step work that belongs in a Notis conversation —
-research, building Space views, coordinating several connected apps, or work
-where Notis may need to ask the user a clarifying question — call `notis_ask`.
+Use `notis_ask` when the job needs a persistent Notis conversation, a
+capability beyond the current client or an interactive follow-up. For work
+covered by the available tools, keep the current context.
 
 - Clients declaring the `io.modelcontextprotocol/tasks` extension (MCP
   `2026-07-28`) receive an MCP Task handle (`resultType: "task"`) immediately.

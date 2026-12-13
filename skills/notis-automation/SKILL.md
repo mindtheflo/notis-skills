@@ -14,11 +14,10 @@ Use this skill whenever the user wants something to happen later, on a schedule,
 - **Automations** are the **glue**: they link a **trigger** to business logic. They are also how you make Notis **do something in the future**.
 - **Reminders** are **dumb**: they deliver a fixed message at a time or on a schedule. No reasoning, no tools, no computed content.
 
-The single most important job of this skill is to **pick the right primitive**, then build a valid payload for it.
-
 ## Tool names
 
-These are native Notis tools. When their canonical `LOCAL_NOTIS_*` names are available in the current tool set, call them directly. Do not send an already-available native automation or reminder tool through `COMPOSIO_SEARCH_TOOLS` or wrap it in `COMPOSIO_MULTI_EXECUTE_TOOL`; discovery is only for a capability that is not loaded. Always call native tools by their canonical names:
+Use available native tools directly. Discover missing capabilities once and
+reuse their schemas. Keep the canonical names when calling through a router.
 
 | Area | Canonical tools |
 |---|---|
@@ -36,7 +35,7 @@ time     ->  reminder     ->  static message
 
 - A **trigger** is anything that should start work: a clock (cron), a future moment (one-time), an inbound HTTP call (webhook), an external integration event (new email, new calendar event), or a change to a Notis database record.
 - An **automation** binds a trigger to a `prompt` that the Notis agent actually runs (a full agent turn). The prompt is the glue, not the place to dump a long procedure.
-- A **skill** is where the real, reusable procedure lives. When the work is non-trivial or will be reused, put the steps in a skill and have the automation's prompt **cite that skill** (`/skill-name`). Keep automation prompts thin; keep logic in skills.
+- A **skill** is where the real, reusable procedure lives. When the work is non-trivial or will be reused, put the steps in a skill and have the automation's prompt **cite that skill** (`/skill-name`). State the outcome, constraints and evidence a run should return.
 - A **reminder** is for when there is literally nothing to compute — the user just wants a nudge with fixed text.
 
 ### Choose the primitive

@@ -23,19 +23,11 @@ Install locally when needed:
 npm i -g agent-browser && agent-browser install
 ```
 
-### Start Here
+### Installed command syntax
 
-Before running any `agent-browser` command, load the live workflow content from
-the CLI:
-
-```bash
-agent-browser skills get core
-agent-browser skills get core --full
-```
-
-The CLI serves skill content that matches the installed version, so instructions
-do not go stale. This is why agents must load `skills get core` instead of
-guessing syntax.
+Use `agent-browser skills get core --full` when the current version's guidance
+is missing. Reuse it within the session. For an unfamiliar flag or a version
+mismatch, check the affected command's help.
 
 ### Specialized Agent Browser Skills
 
@@ -71,12 +63,10 @@ After the correct runtime is selected and `agent-browser skills get core --full`
 has been loaded, use the normal snapshot-and-ref loop:
 
 ```bash
-agent-browser open <url>
-agent-browser snapshot -i
-agent-browser click @e3
-agent-browser wait --load networkidle
-agent-browser snapshot -i
+agent-browser --profile ~/.notis-agent-browser/main open <url>
+agent-browser --profile ~/.notis-agent-browser/main snapshot -i
+agent-browser --profile ~/.notis-agent-browser/main click @e3
 ```
 
-Refs are fresh per snapshot. Re-snapshot after navigation, form submission,
+Check the requested outcome when the page settles. Refs are fresh per snapshot. Re-snapshot after navigation, form submission,
 dynamic rendering, or opening a dialog.

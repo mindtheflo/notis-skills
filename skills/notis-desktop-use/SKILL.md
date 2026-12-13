@@ -16,18 +16,14 @@ For an isolated, reproducible environment use the Cloud Computer. Peekaboo
 needs the live macOS Aqua session, the screen, and TCC permissions, so it only
 runs on the user's `local_shell`.
 
-## Step 0: Switch to the LOCAL shell FIRST (mandatory; Cloud agents see below)
+## Run on the connected Mac
 
-Peekaboo controls the user's physical Mac, so every command must run on the
-**local shell** (the Notis desktop bridge), never the Cloud Computer. Shell
-calls default to `sandbox_shell` — if you skip this step your `peekaboo`
-command runs in the Cloud Computer's `/home/user`, where Peekaboo does not exist and cannot
-touch the Mac.
+Peekaboo needs the physical Mac's desktop session. On a hosted Notis agent,
+use `set_shell_mode` with `mode: "local_shell"` if the local shell is not
+already selected. Codex and Claude agents on the Cloud Computer use
+`LOCAL_NOTIS_RUN_DESKTOP_SHELL` for each command as shown below. Never
+run a desktop command in `sandbox_shell`.
 
-**Before any `peekaboo` command, call `set_shell_mode` with
-`mode: "local_shell"`.**
-
-- If it succeeds, all subsequent shell calls run on the user's Mac. Proceed.
 - If the user has several computers, the result lists them in `computers`.
   Screen control needs the user's eyes, so pick the Mac they are at
   (`user_is_at_it_now`) and pass its name as `computer` (to `set_shell_mode`
@@ -54,7 +50,7 @@ its errors mean the same as above.
 
 For a named native app, after switching shell mode:
 
-1. Run `peekaboo permissions status --json` once for this session.
+1. If permissions are unknown, run `peekaboo permissions status --json`.
    For an inspection of a named app, bring it into view with
    `peekaboo app focus "APP NAME" --foreground --json` before capture unless
    it is already visibly frontmost. This is navigation within the inspection,
@@ -122,11 +118,11 @@ peekaboo see --json
 peekaboo app list --json | python3 -c '...'
 ```
 
-## Permissions Are Mandatory — Check Before Acting
+## Check the permissions the action needs
 
-Peekaboo cannot capture or automate without macOS TCC grants. **Always check
-permissions first** and surface missing grants to the user; you cannot grant
-them programmatically.
+Use a current permissions result for this Mac and execution host. Check
+again when the host or grants change or an operation reports a denial.
+Only the user can grant missing macOS permissions.
 
 ```bash
 peekaboo permissions status --json
