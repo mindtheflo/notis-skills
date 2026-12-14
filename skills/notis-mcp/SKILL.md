@@ -7,110 +7,31 @@ mcp_tool_patterns: []
 
 # Notis MCP
 
-Use this guide when the current agent is connected to the hosted Notis MCP and
-does not have shell or Notis CLI access.
+## Workflow
 
-## Core workflow
+- `notis_list_toolkits` shows connected and connectable integrations; `notis_search_tools` finds a missing capability. Reuse returned names, schemas and guides while current; `notis_describe_tools` gives the full schema when a result is ambiguous.
+- When a result has `required_resource_uri`, read that resource (or `notis_fetch` it) before building the call.
+- Check complex, bulk or destructive writes with `notis_validate_calls` first. Execute through the lane the server assigns: `notis_execute_read` or `notis_execute_write`; never infer read-only from a name.
+- Give each write its own `idempotency_key`; reuse it only to retry the same mutation.
+- `notis_connect_toolkit` returns an authorization URL for a missing cloud toolkit; give it to the user and retry once they finish.
 
-1. Call `notis_list_toolkits` when you need to understand which integrations
-   are connected or connectable.
-2. For missing capabilities, call `notis_search_tools` with the task. Reuse
-   the returned names, complete schemas and guides while they are current.
-3. When a result includes `required_resource_uri`, read that MCP Resource
-   before constructing the target call. If the client cannot read MCP
-   Resources, call `notis_fetch` with the same URI.
-4. Call `notis_describe_tools` when the search result is ambiguous or when you
-   need the current complete JSON Schema.
-5. Call `notis_validate_calls` before execution.
-6. Use `notis_execute_read` only for target tools classified with the `read`
-   lane. Use `notis_execute_write` only for target tools classified with the
-   `write` lane.
-7. Give every write call its own stable `idempotency_key`. Reuse that exact key
-   only when retrying the same intended mutation.
+## Long-running work
 
-Notis classifies effects server-side. Never infer that a target tool is
-read-only from its name.
+Use `notis_ask` for a persistent Notis conversation or a capability beyond this client. Clients with the `io.modelcontextprotocol/tasks` extension get a task handle: poll `tasks/get`, answer `input_required` with `tasks/update`, stop with `tasks/cancel`. Others get the conversation details and check it with `LOCAL_NOTIS_CONTROL_THREADS`. Each Space also serves its API functions at `/spaces/{space_id}`.
 
-## Long-running work (MCP Tasks)
+## Guides
 
-Use `notis_ask` when the job needs a persistent Notis conversation, a
-capability beyond the current client or an interactive follow-up. For work
-covered by the available tools, keep the current context.
-
-- Clients declaring the `io.modelcontextprotocol/tasks` extension (MCP
-  `2026-07-28`) receive an MCP Task handle (`resultType: "task"`) immediately.
-  Poll `tasks/get` for status and final results, answer any `input_required`
-  prompts through `tasks/update`, or stop the work with `tasks/cancel`.
-- Clients without MCP Tasks receive the started conversation details
-  synchronously and can check it with `LOCAL_NOTIS_CONTROL_THREADS`.
-- Each Space also exposes its own MCP endpoint at `/spaces/{space_id}` for
-  calling that Space's API functions directly with the same MCP Tasks support.
-
-## Skill-backed operating guides
-
-Notis publishes complex operating contracts as `notis://docs/*` MCP Resources.
-The content is generated directly from the canonical Notis skills, so the
-resource changes whenever its owning skill changes.
-
-The most important guides are:
-
-- `notis://docs/notis-query` for structured native-database queries and
-  generated database upserts
-- `notis://docs/notis-automation` for reminder and automation mutations
-- `notis://docs/notis-spaces` for Spaces: what they hold, sharing, the Store
-  and installs
-- `notis://docs/notis-work-in-comment` for reading, writing, and monitoring
-  Space comments (`LOCAL_NOTIS_SPACE_COMMENT_THREADS`)
-- `notis://docs/notis-cli` when comparing the generic MCP workflow with the
-  local CLI workflow
-
-Prefer the URI returned with the selected tool instead of guessing which guide
-applies.
+`notis://docs/*` resources come from the Notis skills; prefer the URI returned with a tool. Main ones: `notis://docs/notis-query` (databases), `notis://docs/notis-automation` (reminders, automations), `notis://docs/notis-spaces` (Spaces, sharing, Store), `notis://docs/notis-work-in-comment` (Space comments) and `notis://docs/notis-cli` (the CLI equivalent).
 
 ## Make a Space
 
-When the user asks to turn something (a trip, a project, a plan) into a Notis
-Space:
-
 1. Create it with `LOCAL_NOTIS_MANAGE_SPACE` (`operation: "create"`).
-2. Views (pages, maps, itineraries, dashboards, reports) are built by Notis, not
-   through this transport. In the same turn, start that work with
-   `LOCAL_NOTIS_CONTROL_THREADS` (`action: "create"`, agent Notis, medium
-   intelligence unless the user says otherwise). Its instructions name the
-   Space ID and URL and carry everything the views need: every date, place,
-   detail and choice from your conversation, since Notis cannot read it.
-3. Reply with the Space link and say Notis is building the views: they appear
-   in the Space when it finishes, and the task shows in the user's Notis inbox.
-   An accepted create is pending work: do not wait for it or report the views
-   as done. Check it later with `action: "request"` and the returned
-   `request_id` only when the user asks.
+2. In the same turn, have Notis build the views with `LOCAL_NOTIS_CONTROL_THREADS` (`action: "create"`, agent Notis, medium intelligence unless the user says otherwise). Its instructions carry the Space ID and URL and every date, place and choice from your conversation, which Notis cannot read.
+3. Reply with the Space link and say Notis is building the views. Do not wait or report them done; check with `action: "request"` and the `request_id` only when asked.
 
-Never stop at an empty Space, and never tell the user Notis cannot create or
-fill Spaces from here.
+Never stop at an empty Space or say Notis cannot fill Spaces from here.
 
-## Connections
+## Boundaries
 
-If the required cloud toolkit is not connected, call
-`notis_connect_toolkit`. Return the authorization URL to the user and wait for
-them to finish the provider flow before retrying discovery.
-
-Local desktop MCP servers, credentials, shell tools, and desktop controls
-cannot be configured through hosted MCP. The complete Your Computer bundle,
-including Local MCP, is available on every plan, including Free; configure it
-through Notis Desktop before using it from a local-capable agent surface.
-
-## Safety boundaries
-
-- Validate every mutation before executing it.
-- Do not invent target tool names or arguments.
-- Do not place secrets in search queries or tool arguments unless the target
-  tool explicitly requires the secret.
-- Treat returned cursors and identifiers as opaque.
-- Respect the server-returned execution lane and cloud-support status.
-- Local app source/build/deployment commands, local files, local shell,
-  debugging overrides, and credential retrieval are intentionally unavailable
-  through hosted MCP. Spaces, the Store and app-management tools follow the
-  server-returned surface and feature flag visibility policy.
-- Skill administration is available on every plan, including Free. Individual
-  curated skills can still declare additional paid entitlements; when one does,
-  its install or execution returns the canonical upgrade-required result.
+- Never invent tool names or arguments; treat cursors and IDs as opaque. Keep secrets out of queries and arguments unless the tool requires them.
+- Local builds, files, shell, desktop controls, Local MCP and credentials are not reachable here; Local MCP is set up in Notis Desktop (every plan, including Free).

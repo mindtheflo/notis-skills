@@ -8,114 +8,44 @@ mcp_references: ["references/reminders.md", "references/automation-common.md", "
 
 # Notis Automation Skill
 
-Use this skill whenever the user wants something to happen later, on a schedule, or in response to an event. It covers the three Notis building blocks and how they fit together:
-
-- **Skills** hold the **business logic** — the reusable "what to do".
-- **Automations** are the **glue**: they link a **trigger** to business logic. They are also how you make Notis **do something in the future**.
-- **Reminders** are **dumb**: they deliver a fixed message at a time or on a schedule. No reasoning, no tools, no computed content.
-
-## Tool names
-
-Use available native tools directly. Discover missing capabilities once and
-reuse their schemas. Keep the canonical names when calling through a router.
-
-| Area | Canonical tools |
-|---|---|
-| Reminders | `LOCAL_NOTIS_INSERT_REMINDER`, `LOCAL_NOTIS_UPDATE_REMINDER`, `LOCAL_NOTIS_LIST_REMINDERS`, `LOCAL_NOTIS_DELETE_REMINDER` |
-| Automations | `LOCAL_NOTIS_INSERT_AUTOMATION`, `LOCAL_NOTIS_UPDATE_AUTOMATION`, `LOCAL_NOTIS_LIST_AUTOMATIONS`, `LOCAL_NOTIS_GET_AUTOMATION`, `LOCAL_NOTIS_RUN_AUTOMATION`, `LOCAL_NOTIS_LIST_AUTOMATION_RUNS`, `LOCAL_NOTIS_GET_AUTOMATION_RUN`, `LOCAL_NOTIS_DELETE_AUTOMATION`, `LOCAL_NOTIS_LIST_INTEGRATION_TRIGGERS` |
-| Skills | `LOCAL_NOTIS_CREATE_SKILL`, `LOCAL_NOTIS_LIST_SKILLS`, `LOCAL_NOTIS_UPDATE_SKILL`, `LOCAL_NOTIS_INSTALL_SKILL`, `LOCAL_NOTIS_DISABLE_SKILL`, `LOCAL_NOTIS_DELETE_SKILL` |
-| Databases (for `database` triggers) | `LOCAL_NOTIS_DATABASE_LIST_DATABASES`, `LOCAL_NOTIS_DATABASE_GET_DATABASE` |
-
-## The paradigm
+Three building blocks:
 
 ```
 trigger  ->  automation  ->  business logic (often a skill)
 time     ->  reminder     ->  static message
 ```
 
-- A **trigger** is anything that should start work: a clock (cron), a future moment (one-time), an inbound HTTP call (webhook), an external integration event (new email, new calendar event), or a change to a Notis database record.
-- An **automation** binds a trigger to a `prompt` that the Notis agent actually runs (a full agent turn). The prompt is the glue, not the place to dump a long procedure.
-- A **skill** is where the real, reusable procedure lives. When the work is non-trivial or will be reused, put the steps in a skill and have the automation's prompt **cite that skill** (`/skill-name`). State the outcome, constraints and evidence a run should return.
-- A **reminder** is for when there is literally nothing to compute — the user just wants a nudge with fixed text.
+- A **reminder** delivers fixed text at a time or on a schedule. No agent run, no tools, no computed content.
+- An **automation** binds a trigger (`schedule`, `one_time`, `webhook`, `integration`, `database`) to a `prompt` the Notis agent runs as a full turn.
+- A **skill** holds reusable, non-trivial procedure. The automation prompt cites it (`/skill-name`) and states the outcome; it does not carry the procedure itself.
 
-### Choose the primitive
+Tools: the `LOCAL_NOTIS_*REMINDER*` and `LOCAL_NOTIS_*AUTOMATION*` families, `LOCAL_NOTIS_LIST_INTEGRATION_TRIGGERS`, `LOCAL_NOTIS_CREATE_SKILL` / `LOCAL_NOTIS_UPDATE_SKILL`, and `LOCAL_NOTIS_DATABASE_GET_DATABASE` for database triggers.
 
-| The user wants... | Use | Why |
-|---|---|---|
-| A fixed nudge at a time or on a schedule ("remind me to call the dentist at 5pm") | **Reminder** | No reasoning needed — just deliver the exact text |
-| Work to run on a schedule, on an event, or via a webhook ("every Monday summarize last week's deals", "reply when a new Gmail arrives") | **Automation** | A trigger must run business logic |
-| To run a one-off task in the future ("in two hours, draft the recap") | **Automation** with `trigger_type: "one_time"` | "Do something later" that involves work is still an automation |
-| A future message with fixed text and no computation ("at 6pm tonight, message me 'leave for the airport'") | **Reminder** with `trigger_type: "one_time"` | Future, but still just a static message |
-| The procedure to be reusable across many triggers/threads | A **skill** (cited by the automation) | Business logic belongs in a skill |
+## Choosing
 
-Rules of thumb:
+- Anything that needs thinking, tools, data or computed text is an **automation**. Fixed text is a **reminder**.
+- "Later" alone does not mean reminder: a future task with work is a `one_time` automation; a future fixed message is a `one_time` reminder.
+- If an automation prompt is turning into a long procedure, move it into a skill and cite it.
 
-- If the action needs the agent to think, read or write a database, call any tool, fetch anything, or produce computed text → **automation**, never a reminder.
-- "In the future" alone does not mean reminder. A future task with work is a **one-time automation**; a future fixed message is a **one-time reminder**.
-- If you find yourself writing a long step-by-step procedure inside an automation `prompt`, stop and move it into a skill, then cite the skill from the prompt.
+## Rules
 
-Before creating anything, **list what already exists** (`LOCAL_NOTIS_LIST_REMINDERS`, `LOCAL_NOTIS_LIST_AUTOMATIONS`) so you do not create a duplicate, and confirm the trigger and the action with the user in plain language.
-
----
-
-## Two rules for writing automation prompts
-
-These two mistakes break automations. Always follow them.
-
-### 1. Never put the delivery destination in the prompt
-
-Where the automation's response goes is set by the `channel` (and `channel_account_id`) field — **not** the prompt. The automation's output is delivered to that channel automatically.
-
-- Do **not** write "send this to me on WhatsApp", "post the summary to Slack", "email me the result", or "reply in this thread" in the prompt.
-- The prompt describes **only the work and the output to produce**. Delivery is configured separately.
-
-```
-Bad  prompt:  "Summarize yesterday's sales and post it to my Slack."
-Good prompt:  "Summarize yesterday's sales."     (with channel: "slack")
-```
-
-### 2. Never put scheduling / recurrence wording in the prompt
-
-The schedule lives in the **trigger** (the cron expression / one-time timestamp). The prompt runs *once* each time the trigger fires. If the prompt says "every morning", "each Monday", "daily", or "set this up to run…", the agent may interpret it as an instruction to **create another automation** — causing a recursive loop instead of doing the work.
-
-- Write the prompt as a single, present-tense action to perform **right now**.
-- Leave all timing/frequency to the trigger.
-
-```
-Bad  prompt:  "Every morning, send me a digest of new emails."
-Good prompt:  "Compile a digest of emails received since yesterday."   (with cron: "0 8 * * *")
-```
-
----
-
-## House rules
-
-- **Plain language to the user.** Talk about "a reminder", "a weekly automation", "the Slack channel", "the Tasks database" — not tool names, `trigger_type` values, or raw JSON. Build and validate the payloads internally.
-- **Delivery is the channel, never the prompt.** Set where output goes via `channel`/`channel_account_id`. Keep "send to…", "post to…", "email me…", "reply in thread" out of the automation `prompt`.
-- **No recurrence wording in the prompt.** The schedule lives in the trigger. A prompt that says "every morning" or "set up a daily…" risks the agent creating another automation instead of doing the work. Write the prompt as one present-tense action.
-- **Quiet runs are the default.** A run that finds nothing the user needs to see (no news, no change, nothing to decide, no error) ends without a message, and a conversation it opened goes to Done; a run the user starts with Test always answers. Do not write "send no message if nothing new" into prompts. Only when the user wants a message on every run, end the prompt with one plain sentence such as "Send me a message after every run, even when there is nothing new." There is no switch, marker or field for either, and the prompt must not invent one (no "NO_REPLY" text).
-- **Discover before you ask.** Resolve picker-backed values yourself before asking the user: channel account (when multiple), integration toolkit/trigger/connected account (`LOCAL_NOTIS_LIST_INTEGRATION_TRIGGERS`), and database id + property ids (`LOCAL_NOTIS_DATABASE_LIST_DATABASES` / `LOCAL_NOTIS_DATABASE_GET_DATABASE`). One match → confirm; several → offer the choices; none → ask or defer.
-- **Never invent identifiers.** Integration providers, `triggerName`s, `connectedAccountId`s, `database_id`s, and `property_id`s must come from discovery, not memory.
-- **Resolve the schedule.** A schedule trigger needs a concrete cron expression; a one-time trigger needs a real future timestamp with timezone. Do not create a scheduled item with the timing unresolved.
-- **Dedupe.** List existing reminders/automations first and remove duplicates rather than stacking near-identical ones.
-- **Confirm, then create.** Recap the trigger and the action in one short plain-language line, get a yes, create it, then surface the portal URL (and webhook URL, if any).
-- **Right primitive.** Static message → reminder. Work on a trigger → automation. Reusable logic → skill cited by the automation. When in doubt between a one-time reminder and a one-time automation, ask whether the future action is fixed text or actual work.
-
-For an automation, read automation-common plus its one trigger guide. For a fixed
-message, read reminders only. Reusable procedures use skill-business-logic.
+- **Delivery is the `channel` (and `channel_account_id`), never the prompt.** Keep "send me", "post to Slack", "email me", "reply in this thread" out of the prompt.
+- **Timing is the trigger, never the prompt.** A prompt saying "every morning" or "set up a daily…" can make the run create another automation. Write one present-tense action for this run: "Compile a digest of emails received since yesterday." with `cron_expression: "0 8 * * *"`.
+- **Quiet runs are the default.** A run with nothing the user needs to see ends without a message (Test runs always answer). Do not write "send nothing if nothing new" or invent markers such as "NO_REPLY". Only when the user wants a message every run, end the prompt with a plain sentence saying so.
+- **Identifiers come from discovery.** Integration providers, `triggerName`s, `connectedAccountId`s, channel accounts, `database_id`s and `property_id`s come from the list/get tools, not memory. One match: use it; several: ask which; none: ask or defer.
+- **Resolve timing.** A schedule needs a concrete cron; a one-time item needs a future ISO 8601 timestamp with timezone.
+- **Avoid duplicates.** If the user may already have a similar item, check the list tool once; the reminder insert result already returns `active_reminders`, so check those rather than listing again.
+- **Confirm in plain words, then create.** Recap trigger and action in one line (no tool names or JSON), create it, then give the portal URL (and webhook URL, if any).
 
 ## Task guides
 
-Read only the guide needed for this task. Relative links resolve in the skill bundle.
-For hosted MCP, fetch the matching `notis://docs/notis-automation/references/<file>.md` URI
-with resources/read or the available Notis resource-fetch tool; the root resource
-also rewrites these links to their published URIs.
+Read reminders alone for a fixed message, or automation-common plus one trigger guide. Hosted MCP: `notis://docs/notis-automation/references/<file>.md`.
 
-- [Reminders (dumb message delivery)](references/reminders.md)
-- [Automations (trigger -> business logic)](references/automation-common.md)
-- [Trigger type: schedule (recurring)](references/schedule.md)
-- [Trigger type: one_time (do something in the future)](references/one-time.md)
-- [Trigger type: webhook (inbound HTTP)](references/webhook.md)
-- [Trigger type: integration (connected app events)](references/integration.md)
-- [Trigger type: database (Notis record change)](references/database.md)
-- [The skill-as-business-logic pattern](references/skill-business-logic.md)
+- [Reminders](references/reminders.md)
+- [Automations: fields, runs, updates](references/automation-common.md)
+- [Trigger: schedule](references/schedule.md)
+- [Trigger: one_time](references/one-time.md)
+- [Trigger: webhook](references/webhook.md)
+- [Trigger: integration](references/integration.md)
+- [Trigger: database](references/database.md)
+- [Skill as business logic](references/skill-business-logic.md)

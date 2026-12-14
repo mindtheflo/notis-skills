@@ -1,32 +1,7 @@
 ## The skill-as-business-logic pattern
 
-Use an existing skill when it covers the outcome. For new or changed reusable
-logic, follow `notis-skill-creator` to preserve the exact identity and bundle.
-Keep the trigger and delivery channel in automation settings. Put meaningful
-success criteria, permissions and recovery limits in the skill. If the run
-encounters a missing input, denied access or unusable result, report the
-specific problem. A private `report_run_problem` receipt, when available,
-does not replace telling the user about unresolved work.
+The trigger and delivery channel live on the automation; the reusable procedure (which data, which filters, which format, success criteria, permissions, recovery limits) lives in a skill. Use an existing skill when it covers the outcome; author or change one by following `notis-skill-creator`.
 
-Worked example — "Every Monday, summarize last week's closed deals and post to Slack":
+"Every Monday, summarize last week's closed deals and post to Slack" becomes a `/weekly-deal-recap` skill plus a schedule automation with `cron_expression: "0 9 * * 1"`, `channel: "slack"` and the prompt "Run /weekly-deal-recap for last week and produce the summary." When it fires, Notis loads the cited skill and delivers the output to the channel.
 
-1. **Logic → skill.** If no skill covers it, author one by following `notis-skill-creator` and saving it through the authorized writer. The skill `SKILL.md` holds the real procedure: which database to query, how to filter to last week's closed deals, and the summary format.
-2. **Trigger + delivery → automation.** Create a `schedule` automation whose `prompt` cites the skill, and set the delivery channel on the `channel` field — not in the prompt:
-
-   ```json
-   {
-     "trigger_type": "schedule",
-     "name": "Weekly deal recap",
-     "cron_expression": "0 9 * * 1",
-     "prompt": "Run /weekly-deal-recap for last week and produce the summary.",
-     "channel": "slack",
-     "channel_account_id": "channel_slack:acme#T123"
-   }
-   ```
-
-   The cron carries the "every Monday"; the channel carries "to Slack". The prompt carries neither.
-3. **When the trigger fires**, Notis injects the cited skill's full `SKILL.md` as the workflow and executes it, then delivers the output to the configured channel. The automation stayed thin; the logic stayed reusable.
-
-Use the same pattern for webhook, integration, and database automations: the trigger differs, but the `prompt` should still hand off to a skill for any non-trivial work. Reach for an inline prompt only when the action is a single, self-evident instruction.
-
----
+The same applies to every trigger type. Keep an inline prompt only for a single self-evident instruction. When a run hits a missing input, denied access or an unusable result, it tells the user the specific problem; a private `report_run_problem` receipt does not replace that.
