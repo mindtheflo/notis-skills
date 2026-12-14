@@ -231,7 +231,7 @@ Stripe key convention:
 - `DOMAIN_WEB_SERVER` pointing to the server origin on port 3001
 - `DOMAIN_PORTAL` pointing to the portal origin on port 3000
 
-Remove hardcoded `VERCEL_SANDBOX_BRIDGE_URL`; `dev.sh` clears it during local runs so the backend always uses the portal bridge. `VERCEL_TOKEN`, `VERCEL_TEAM_ID`, and `VERCEL_PROJECT_ID` can still live in `server/.env` so the portal bridge can resolve Vercel auth from repo env files during local development.
+The backend reaches Cloud Computers through the in-process [boat bridge](operations/boat-sandbox-migration.md#shape). It ignores `VERCEL_SANDBOX_BRIDGE_URL`.
 
 `portal/.env` must include:
 
@@ -2190,7 +2190,7 @@ The payload is exactly:
 ```json
 {
   "available": true,
-  "sandbox": { "exists": true, "status": "running", "provider": "vercel", "created_at": "…", "updated_at": "…" },
+  "sandbox": { "exists": true, "status": "running", "provider": "boat", "created_at": "…", "updated_at": "…" },
   "cli_auth": { "gh": { "authenticated": true, "account": "octocat", "checked_at": "…", "reason": null } }
 }
 ```
@@ -2680,7 +2680,7 @@ Use these files when you need implementation detail after reading this doc:
 - [packages/cli/src/command-specs/spaces.js](../packages/cli/src/command-specs/spaces.js)
 - [packages/cli/src/runtime/space-platform.js](../packages/cli/src/runtime/space-platform.js)
 - [packages/cli/src/runtime/space-source.js](../packages/cli/src/runtime/space-source.js)
-- [server/lib/vercel_sandbox.py](../server/lib/vercel_sandbox.py)
+- [server/lib/sandbox_common.py](../server/lib/sandbox_common.py)
 - [server/routers/portal_spaces/_1_code/entry.py](../server/routers/portal_spaces/_1_code/entry.py)
 - [server/lib/space_presentation.py](../server/lib/space_presentation.py)
 - [server/lib/space_navigation.py](../server/lib/space_navigation.py)
