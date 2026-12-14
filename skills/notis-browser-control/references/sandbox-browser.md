@@ -57,15 +57,3 @@ npm exec --yes --package agent-browser@latest -- agent-browser --profile ~/.noti
 ```
 
 Never assume the sandbox can see the user's local auth state.
-
-### Vercel Sandbox Implementation Work
-
-If the task is specifically about implementing browser automation inside app
-code, load:
-
-```bash
-agent-browser skills get vercel-sandbox --full
-```
-
-Then follow the Vercel Sandbox pattern with `@vercel/sandbox`, optional sandbox
-snapshots, and in-sandbox `agent-browser` commands.
