@@ -248,7 +248,7 @@ If running `server/node-server` manually, its `.env` needs `ENV=dev`, `NODE_PORT
 
 For off-machine mobile testing, see [Mobile testing with ngrok](development-workflow.md#mobile-testing-with-ngrok).
 
-See [Development Workflow: Stack Tiers](development-workflow.md#stack-tiers) for service selection, dependencies and resource usage. App browser and local sandbox-bridge tests require `--with-portal`; desktop app tests require `--with-electron`.
+See [Development Workflow: Stack Tiers](development-workflow.md#stack-tiers) for service selection, dependencies and resource usage. Use `--with-portal` for app browser tests and `--with-electron` for desktop tests. Cloud Computer operations use the Python stack.
 
 ### Dynamic ports and auth links
 
@@ -262,7 +262,6 @@ Backend: http://localhost:<backend_port>
 Node server: http://localhost:<node_server_port>
 Electron webpack: http://localhost:<electron_webpack_port>
 Electron logger:  http://localhost:<electron_logger_port>
-Sandbox bridge: http://localhost:<portal_port>/api/sandbox
 Portal entry link:
 parisetflorian+dev@gmail.com:
 http://localhost:<portal_port>/auth/confirm?redirect=%2Fmanage&token_hash=<DEV_MAGIC_LINK_TOKEN_HASH>&type=email
@@ -2207,15 +2206,11 @@ Read it the way it is meant:
 #### Cloud worktree dev URLs
 
 Conductor can run a repository's recorded dev command inside any of its
-worktrees and open the exact authenticated Portal entry point. A Vercel
-sandbox has four fixed public routes, on ports `3000`, `3010`, `3020` and
-`3030`; that is the full route list because `Sandbox.update({ ports })`
-replaces rather than extends the existing list. A boat sandbox hosts 50 public
-routes, one per ten-port block from `3000` to `3490` (boat's per-sandbox limit);
-its gate holds `3030`, so 49 remain for worktrees and signed-in previews
-(`server/lib/sandbox_sessions.py::dev_server_ports`). The authenticated Portal
-bridge owns that list and returns each port with its public origin
-(`https://…vercel.run` or `https://…on.boat.dev`).
+worktrees and open the exact authenticated Portal entry point. The in-process boat
+bridge returns a public HTTPS origin on `.on.boat.dev` for each of the 50
+routes, one per ten-port block from `3000` to `3490`. The gate holds `3030`,
+leaving 49 for worktrees and signed-in previews
+(`server/lib/sandbox_sessions.py::dev_server_ports`).
 
 Every sandbox command receives the compact `NOTIS_CONDUCTOR_DEV_ENDPOINTS`
 port-to-origin map, a backend-signed `NOTIS_CONDUCTOR_DEV_CONTEXT_JWT` that
@@ -2259,7 +2254,7 @@ anyone in. Opening it runs this flow:
    (`server/routers/portal_dev_entry`). The backend verifies the context JWT
    exactly as the dev Portal does, requires its owner to be the signed-in
    account (`403 not_owner` otherwise, shown as "this link belongs to someone
-   else"), and that the origin is one of the signed four. It returns
+   else"), and that the origin belongs to the signed set of four or 50. It returns
    `<origin>/api/dev/portal-entry?code=<code>`: an HS256 JWT signed with the
    same scoped secret, type `notis_conductor_dev_entry_code`, naming the owner,
    the origin and the nonce, with a fresh `jti` and a 2-minute lifetime.
@@ -2282,8 +2277,8 @@ Conductor's `workspace.sh dev-status` and `dev-url` read the stable URL and
 perform a non-consuming `HEAD` probe against its public route (`204` when the
 owner is eligible, `404` otherwise; `HEAD` never sets the cookie or mints).
 `dev-stop` removes the published auth artifacts while the `dev.sh` cleanup
-releases the public slot. Four parallel worktrees are supported; a fifth fails
-closed until one is stopped.
+releases the public slot. Worktrees share the 49 usable routes with signed-in
+previews. When every slot is leased, a new workspace gets no public URL.
 
 ### Collection interactions
 
