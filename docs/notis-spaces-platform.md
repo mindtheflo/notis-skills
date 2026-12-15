@@ -595,8 +595,10 @@ The parts:
   `worker-src blob:`, so no Service Worker can sit in front of a Site) come from `next dev` locally
   and from the Worker otherwise. Site bundles get React as frozen copies on non-writable `window`
   properties (`portal/src/site/SiteHostGlobals.tsx`, `portal/src/site/frozenGlobals.ts`), loaded
-  bundles stay in a module-scoped cache instead of `window.__appBundleCache`, and the Portal's bundle
-  source preload global is ignored (`portal/src/lib/appBundleLoader.ts`).
+  bundles stay in a module-scoped cache instead of `window.__appBundleCache`, and the Portal's mutable
+  bundle source preload global is ignored (`portal/src/lib/appAssetCache.ts`, `portal/src/lib/appBundleLoader.ts`;
+  Site hosts accept only the head-locked one-shot closures defined by `portal/src/site/siteOpening.ts` before
+  any author bundle runs, verified against the expected SHA-256 digest).
 - **notis.space Worker** (`sites-worker/`): serves that export on every Site host. It asks the API
   what a host is (`POST /portal_spaces/site-head`, server to server, reused for a minute) and answers
   with a redirect, the document with that Site's head tags, its robots.txt and sitemap, or a file of
