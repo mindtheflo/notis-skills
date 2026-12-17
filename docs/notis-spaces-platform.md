@@ -1603,8 +1603,6 @@ one after the other (the same package each time):
 - `link`: live at once, never listed (`store list` and the Store page omit it), readable by
   anyone who has the listing id, signed in or not (signed out through
   `GET store-listing-public`, not indexable). The page names the sharer with their email.
-  Offering the link channel needs the `space_link_sharing` flag for the publisher; a Space
-  that already has a live link keeps publishing to it with the flag off.
 
 Every channel installs and updates the same way. A listing-only version (no content change)
 updates installed copies automatically, except copies installed from a `link` listing: those
