@@ -2,6 +2,7 @@
 name: notis-automation
 description: Use when the user wants to schedule, automate, trigger, or be reminded of anything — "remind me…", "every morning…", "in two hours…", "when a new Gmail arrives", "when this record changes", "post a weekly summary". Decides between a reminder, an automation, and a skill, and builds the correct payloads.
 mcp_resource: true
+mcp_skill: true
 mcp_tool_patterns: ["LOCAL_NOTIS_*REMINDER*", "LOCAL_NOTIS_*AUTOMATION*", "LOCAL_NOTIS_LIST_INTEGRATION_TRIGGERS"]
 mcp_references: ["references/reminders.md", "references/automation-common.md", "references/schedule.md", "references/one-time.md", "references/webhook.md", "references/integration.md", "references/database.md", "references/skill-business-logic.md"]
 ---
