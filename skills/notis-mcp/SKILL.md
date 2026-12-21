@@ -22,7 +22,7 @@ Use `notis_ask` for a persistent Notis conversation or a capability beyond this 
 
 ## Guides
 
-`notis://docs/*` resources come from the Notis skills; prefer the URI returned with a tool. Main ones: `notis://docs/notis-query` (databases), `notis://docs/notis-automation` (reminders, automations), `notis://docs/notis-spaces` (Spaces, sharing, Store), `notis://docs/notis-work-in-comment` (Space comments) and `notis://docs/notis-cli` (the CLI equivalent). Clients with the `io.modelcontextprotocol/skills` extension also receive the hosted Notis playbooks natively through `skills/list`, `skills/get`, and `resources/read` (`skill://*`).
+`notis://docs/*` resources come from the Notis skills; prefer the URI returned with a tool. Main ones: `notis://docs/notis-query` (databases), `notis://docs/notis-automation` (automations), `notis://docs/notis-spaces` (Spaces, sharing, Store), `notis://docs/notis-work-in-comment` (Space comments) and `notis://docs/notis-cli` (the CLI equivalent). Clients with the `io.modelcontextprotocol/skills` extension also receive the hosted Notis playbooks natively through `skills/list`, `skills/get`, and `resources/read` (`skill://*`).
 
 ## Make a Space
 
