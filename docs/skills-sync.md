@@ -484,35 +484,29 @@ Plugin, cache, builtin, marketplace, temp, worktree, and backup roots are intent
 
 ### Agent Targets
 
-Each synced skill has `agent_targets` metadata:
+Each synced skill has a boolean `agent_targets` map keyed by `notis` and the
+harness IDs in `server.lib.agent_runtime.engines.HARNESS_IDS`. Missing targets
+default to `true`. For personal legacy Skills where the inventory RPC omits
+the map, the inventory loads saved assignments in batches scoped to the owner.
 
-```ts
-{
-  notis: boolean;
-  claude_code: boolean;
-  cursor: boolean;
-  codex: boolean;
-}
-```
+The Portal shows Notis and the active harness of each connected, enabled
+provider. The list, reader and full editor show **Auto** when every visible
+target is selected. Partial assignments show only connected targets. These
+labels describe saved assignments. A computer may still be syncing.
 
-When `agent_targets` is missing, all four targets default to `true`.
-
-Assignments can be managed in the Portal on web or Desktop, individually or
-through **Assign agents** in the selection bar. Mixed bulk checkboxes preserve
-each skill's other assignments: only touched agents are updated. The Skills
-page shows small agent logos for saved assignments (dimmed for globally disabled
-skills), and its Agents checkbox filter matches any selected agent alongside
-the existing search, source, and Space filters. These show saved intent, not a
-claim that a particular computer has finished syncing.
+The reader stages changes until Save. The full editor saves each toggle.
+**Assign agents** in the selection bar updates only the checkboxes the user
+changed. The Agents filter matches any selected visible target alongside the
+search, source and Space filters. Disconnecting an account preserves its
+assignment.
 
 `LOCAL_NOTIS_LIST_SKILLS` includes normalized `agent_targets` for installed
-skills. `LOCAL_NOTIS_UPDATE_SKILL` accepts a non-empty partial `agent_targets`
-object with boolean `notis`, `claude_code`, `cursor`, and `codex` keys. The tool
-and `PATCH /portal_skills/agent-targets` share ownership-scoped, revision-checked
-merge logic. Unspecified keys and global `status` remain unchanged. Setting
-`status: "active"` remains a separate, explicit operation (it can be included
-with the native tool's assignment update). Assignment-only edits do not version
-or rewrite skill content.
+skills. `LOCAL_NOTIS_UPDATE_SKILL` accepts a non-empty partial map of boolean
+targets. It shares ownership-scoped, revision-checked merge logic with
+`PATCH /portal_skills/agent-targets`. Unspecified keys and global `status`
+remain unchanged. Reactivation requires an explicit `status: "active"`, which
+the native tool can include with an assignment update. Assignment-only edits
+leave skill content and its version unchanged.
 
 The endpoint also accepts `expected_updated_at` for sync-originated writes.
 It compares the exact observed revision during the database update and returns
