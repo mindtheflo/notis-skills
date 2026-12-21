@@ -12,13 +12,15 @@ Use browser control when a page must be clicked, filled, signed into or screensh
 
 ## Runtime Selection
 
-Choose the **connected Notis Chrome Extension** (`LOCAL_NOTIS_BROWSER_LIST` / `LOCAL_NOTIS_BROWSER_ACTION`) when:
+Choose **`LOCAL_NOTIS_BROWSER_LIST` / `LOCAL_NOTIS_BROWSER_ACTION`** first for authenticated sites (unified across Desktop and Cloud Computer):
 
-- the user's macOS Notis Desktop is online and the task needs their real logged-in Chrome/Chromium browser (preferred for authenticated sites; call `LOCAL_NOTIS_BROWSER_LIST` first to inspect connected profiles)
+- call `LOCAL_NOTIS_BROWSER_LIST` to inspect every available browser:
+  - `runtime: "desktop"` — the user's real logged-in Chrome/Chromium browser over the connected macOS Notis Desktop bridge (preferred when Desktop is online)
+  - `runtime: "cloud_computer"` (`browser_id: "cloud-chrome"`) — headless Chrome on the user's Cloud Computer, automatically hydrated with encrypted synced cookies and web storage (`localStorage`, `sessionStorage`, auth `IndexedDB`) from the Notis Chrome Extension (v0.5.0+) so authenticated tasks keep working even when the user's computer is sleeping or offline
 
 Choose `sandbox_shell` when:
 
-- the work is unattended, isolated or Linux-based: public sites, repeatable QA, screenshots, content extraction, or flows where dedicated credentials or a Notis sign-in link will do
+- the work is unattended, isolated or Linux-based and needs direct `agent-browser` CLI control: public sites, repeatable QA, screenshots, content extraction, or flows where dedicated credentials or a Notis sign-in link will do
 - keep Chromium cache in `/var/tmp` and persist only lightweight Playwright `state.json` (in R2 / disposable state) rather than writing multi-hundred-MB Chromium profiles onto the Boat root disk
 
 Choose `local_shell` when:
@@ -27,7 +29,7 @@ Choose `local_shell` when:
 
 ## Difference Between Local And Sandbox Browser Control
 
-The Notis Chrome Extension (`LOCAL_NOTIS_BROWSER_LIST` / `LOCAL_NOTIS_BROWSER_ACTION`) drives the user's real logged-in Chrome/Chromium browser over the macOS Desktop local bridge. `cookies_sync` and `cookies_export` are intentionally disabled, so installing the extension inside a Cloud Computer sandbox does not sync cookies.
+`LOCAL_NOTIS_BROWSER_LIST` and `LOCAL_NOTIS_BROWSER_ACTION` expose both the connected Desktop Chrome Extension (`runtime: "desktop"`) and Cloud Computer Chrome (`browser_id: "cloud-chrome"`, `runtime: "cloud_computer"`). When the user runs the Notis Chrome Extension (v0.5.0+) with Cloud Computer session sync enabled, Desktop uploads an AES-256-GCM encrypted session bundle to R2 so `cloud-chrome` hydrates those sessions automatically on start and merges refreshed sessions back. Agent-callable `cookies_sync` and `cookies_export` tools stay disabled — never try to extract raw cookies or install the Chrome Extension inside a Cloud Computer sandbox.
 
 `agent-browser` in `local_shell` and `sandbox_shell` never drives the user's everyday browser directly: each runtime keeps its own separate `~/.notis-agent-browser/main` profile, and a sign-in saved on one runtime is not on the other. There is no desktop-control fallback: if the browser cannot reach what the task needs, say so.
 
