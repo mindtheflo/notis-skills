@@ -2745,6 +2745,13 @@ Clicked destinations and back/forward navigation start their authorized lightwei
 
 Retained hosts keep a stable DOM order independently of their LRU order, preserving the Shadow DOM and mounted React shell. Bundle modules, styles and reads remain scoped by account, environment, app/report identity, release and effective permissions. Per-request cache keys include the route context. A report document's reads are scoped to that document, so moving to another report must not reuse its reads. An app route's reads carry only the app and route, never its deep-linked `?resource=` id, so moving between resources keeps the same cache instead of emptying the view and refetching every read. Tool reads are keyed by their exact arguments; a custom `useQuery` read that depends on the resource must include it in its key, as the [design guide](../server/skills/notis-spaces/references/design.md) requires. All SDK bundles receive theme tokens and Portal contexts through the same host. There is no separate iframe host, postMessage SDK bridge or iframe-specific editor overlay.
 
+A Space's code runs in the page's own JS realm, so the host bounds what one view can cost before any bundle
+evaluates (`portal/src/lib/hostGlobals.ts`, Portal and Sites): `packages/sdk/src/frameGuard.ts` stops a render loop
+that books itself several times per frame from multiplying, and `packages/sdk/src/gpuGuard.ts` keeps WebGL canvases
+within a budget for the device, releases the ones taken out of the page and pauses loops out of sight (PRF-260). They
+cannot interrupt a view that blocks the main thread or fills the JS heap, and a canvas still in the page is let go
+only when its code listens for `webglcontextrestored`.
+
 Space transport lifetime follows current account/source/access/record authority,
 not cosmetic selection or chrome callbacks. Selection still updates the frame
 and active draft/navigation boundary without remounting its local UI. A
