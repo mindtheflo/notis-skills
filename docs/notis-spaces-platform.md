@@ -862,10 +862,9 @@ Custom MCP use grant-scoped sessions restricted to the grant's toolkit and accou
 (for a saved MCP server, the account it signs in with now).
 Nested generic dispatch remains unavailable inside a Space action.
 
-Generated database writers resolve against the issuer's current database catalog
-and pin the resolved database ID as well as the schema, including legacy slug-only
-names. Ordinary native query/insert/update/delete transactions keep their existing
-authorization path.
+Native query/insert/update/delete transactions keep their existing authorization
+path. No database has a writer tool of its own: rows are written with
+`LOCAL_NOTIS_DATABASE_UPSERT_ROW` or the native insert and update actions.
 
 Declared writes are available to viewers who can invoke the action. Read-only
 renderers and isolated stacks admit only sealed reads; Record Sites keep their
@@ -1744,7 +1743,7 @@ Old Notis apps are not supported. `server/lib/spaces_protocol.py` keeps two sepa
   `invalid_protocol`. A Skill sync with a `skill_sync_protocol` other than the number `2` answers
   `invalid_skill_sync_protocol`. Each carries `field` and `required_protocol`, and its message
   says how to fix the call. A database definition edit on a converted database that uses the
-  old identifier answers 400 `database_target_required` with `field: "target"`. None of these
+  old identifier, or no target, answers 400 `database_target_required` with `field: "target"`. None of these
   ever says "update".
 
 There is no compatibility path for an app without these protocols: no fallback reader, no
@@ -1798,10 +1797,10 @@ You should use the SDK hooks rather than calling the runtime bridge directly. Th
 - Space membership, links, source revisions, Sites, the bin and the Store are owned by the
   `server/lib/space_*.py` services and described in the Space sections of this document.
 
-Generated database upsert tools are qualified by the immutable database ID, not only by
-slug. This prevents two accessible databases with the same display slug from resolving
-to the wrong executor. Runtime reads and mutations resolve the database ID first and
-reject a document operation bound to a different database tool.
+One set of tools serves every database: `LOCAL_NOTIS_DATABASE_QUERY`, `_GET_DATABASE` and
+`_UPSERT_ROW` take a database ID, a slug or a Space target, and resolve it through the
+caller's Space links before they read or write. A slug that names several databases answers
+with every candidate instead of choosing one.
 
 A view does not define database schema. Agents create or update databases through native
 database tools, then link them to the Space.
