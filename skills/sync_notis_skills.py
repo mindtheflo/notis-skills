@@ -89,7 +89,6 @@ ANTHROPICS_TARBALL_URL = "https://codeload.github.com/anthropics/skills/tar.gz/{
 ANTHROPICS_TARBALL_MAX_BYTES = 128 * 1024 * 1024
 
 
-NOTIS_SKILL_CREATOR_NAME = "notis-skill-creator"
 UPSTREAM_SKILL_CREATOR_NAME = "skill-creator"
 
 
