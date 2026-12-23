@@ -51,10 +51,11 @@ separately authorized.
 | Pull a Space's source, build, verify and publish a new revision | Yes (`notis spaces pull`, `build`, `verify`, `deploy`) | No |
 | Seal a preview, then publish or close it | Yes (`notis spaces preview`, `promote`, `abandon`) | No |
 | Publish a Space to the Store, install, update or unpublish a listing | Yes (`notis spaces store ...`) | Publish to Store from a Space's sidebar menu; install from the Store page |
-| Share a Space, manage its Editors, publish it as a Site, move it to the bin | No | Yes |
+| Share a Space, manage its Editors, publish it as a Site, move it to the bin | Through the Space tools (`notis tools exec`) | Yes |
 
 Agents have no App tools: in-app agents, the CLI and MCP clients work through the Space
-tools (`LOCAL_NOTIS_LIST_SPACES`, `LOCAL_NOTIS_GET_SPACE`, `LOCAL_NOTIS_MANAGE_SPACE` with
+tools (`LOCAL_NOTIS_LIST_SPACES`, `LOCAL_NOTIS_GET_SPACE`, `LOCAL_NOTIS_SPACE_SHARING` for
+the Share menu, `LOCAL_NOTIS_MANAGE_SPACE` with
 its `create`, `rename`, `move`, `trash`, `restore`, `list_bin`, `duplicate`, `list_store`
 and `install` operations, `LOCAL_NOTIS_READ_SPACE_SOURCE`,
 `LOCAL_NOTIS_WRITE_SPACE_SOURCE`, `LOCAL_NOTIS_BUILD_SPACE_SNAPSHOT` and
