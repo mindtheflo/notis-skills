@@ -6,7 +6,7 @@
 - `trigger_type` (required): `schedule`, `one_time`, `webhook`, `integration` or `database`. Cannot be changed later.
 - `channel` / `channel_account_id`: where results are delivered; defaults to the current channel.
 - `keep_context` (default true, one pinned thread across runs): pass `false` only when the user said runs should not remember earlier ones.
-- `thread_id`: omit it so a Manager automation keeping context joins the conversation it was created from; pass another same-channel conversation id, or `"none"` for its own. On update, an id attaches from the next run and `"none"` detaches.
+- `thread_id`: omit it so a Notis Bot, Inbox, Slack or Email automation keeping context joins the matching conversation it was created from; pass another same-channel conversation id, or `"none"` for its own. On update, an id attaches from the next run and `"none"` detaches.
 - `name`, `intelligence_mode` (`auto` default, `low`, `medium`, `high`).
 
 ### Running, updating, linking
