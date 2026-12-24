@@ -12,7 +12,7 @@ Operate the user's real Mac (screen, native app UI, clicks, typing, menus, windo
 Peekaboo runs only on the user's local shell, never in `sandbox_shell` (where it is missing and fails like a permissions problem).
 
 - Hosted Notis agent: `set_shell_mode` with `mode: "local_shell"`.
-- Codex and Claude agents on the Cloud Computer: no `set_shell_mode`; run each command with `notis tools exec LOCAL_NOTIS_RUN_DESKTOP_SHELL --arguments '{"command": "...", "timeout_ms": 60000}' --timeout-ms 90000`.
+- Codex and Claude agents on the Cloud Computer: no `set_shell_mode`; run each command with `notis tools exec LOCAL_NOTIS_RUN_DESKTOP_SHELL --arguments '{"command": "...", "timeout_ms": 60000}' --timeout-ms 90000`. Output over 200,000 characters is cut, so bring a capture over small: `sips -Z 1024 -s format jpeg -s formatOptions 40 shot.png --out shot.jpg >/dev/null && base64 < shot.jpg`.
 - Several computers: pick the one with `user_is_at_it_now` and pass its name as `computer`; later commands stay there until you name another.
 - Your Computer is available on every plan, including Free. `entitlement_upgrade_required` is an access-policy mismatch to report (not upgrade guidance); `entitlement_check_unavailable` means retry. If the desktop app is not connected, ask the user to open Notis Desktop and turn on **Your Computer**, then stop; do not fake it with browser tools.
 - Notis Desktop installs and manages Peekaboo on `PATH`; do not install it. If `peekaboo --version` fails, ask the user to toggle **Your Computer** off and on.
