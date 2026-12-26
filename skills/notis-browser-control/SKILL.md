@@ -16,7 +16,7 @@ Choose **`LOCAL_NOTIS_BROWSER_LIST` / `LOCAL_NOTIS_BROWSER_ACTION`** first for a
 
 - call `LOCAL_NOTIS_BROWSER_LIST` to inspect every available browser:
   - `runtime: "desktop"` — the user's real logged-in Chrome/Chromium browser over the connected macOS Notis Desktop bridge (preferred when Desktop is online)
-  - `runtime: "cloud_computer"` (`browser_id: "cloud-chrome"`) — headless Chrome on the user's Cloud Computer, automatically hydrated with encrypted synced cookies and web storage (`localStorage`, `sessionStorage`, auth `IndexedDB`) from the Notis Chrome Extension (v0.5.0+) so authenticated tasks keep working even when the user's computer is sleeping or offline
+  - `runtime: "cloud_computer"` (`browser_id: "cloud-chrome"`) — headless Chrome on the user's Cloud Computer, automatically hydrated with encrypted synced cookies and web storage (`localStorage`, `sessionStorage`, auth `IndexedDB`) from the Notis Chrome Extension (v0.5.0+) so authenticated tasks keep working even when the user's computer is sleeping or offline. Other conversations share it: read [Working in cloud-chrome](references/sandbox-browser.md) before acting there
 
 Choose `sandbox_shell` when:
 
