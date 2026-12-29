@@ -1066,7 +1066,13 @@ export default defineSpace({ name: 'Video', entry: './view.tsx', cloudComputer: 
   `requestApproval()`); once the viewer allows it, every mounted facts read runs again. No
   registry tool is reachable by name, and `env`, `diagnostics`, file listing and download are
   not offered (a `cat` through `run` reads what the view needs).
-- **Whose computer.** Always the signed-in viewer's own cloud computer, as that viewer, with
+- **Files through actions.** A Space that runs on its own machine keeps the files its page saves there, for
+  every collaborator. A declared action with a Cloud Computer file tool (list, download, upload, or a file path
+  given to an integration upload) opens that same machine; a download that finds nothing there then asks the main
+  computer of the person who authorized the action (`space_action_sandbox_session`, SPC-5280).
+- **Whose computer.** The Space's own machine, billed to its owner, by default
+  (`effective_cloud_computer_scope`). With `scope: 'viewer'`, or where Space machines are not configured:
+  always the signed-in viewer's own cloud computer, as that viewer, with
   the tool's own `cloud_computer` entitlement, sandbox path and credit checks; never the Space
   owner's or a grant issuer's. Sites, link bearers, CLI-scoped tokens
   (`cloud_computer_portal_only`), agent renders and verification harnesses never get it; the
