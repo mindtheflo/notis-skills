@@ -976,7 +976,11 @@ export default defineSpace({ name: 'Catalog', entry: './view.tsx', viewerReads: 
 - Families: `databases` allows `list_databases`, `get_database` (schema) and
   `query_database` (rows, count, aggregate or search through the native query
   normalizer); `skills` allows `list_skills` (optionally `include_content`,
-  paginated by `after`/`limit`) and `get_skill` (content). Content is read
+  paginated by `after`/`limit`) and `get_skill` (content); `usage` allows
+  reading the viewer's own usage summary. (The "Your bug reports" Space instead
+  calls the Tickets Space's `access: ['signed_in']` remote API via `apis.tickets`,
+  `server/lib/bug_tickets/tickets_space.py`, with SQL fallback in
+  `server/lib/bug_tickets/tickets.py`.) Skill content is read
   with one snapshot per Skill, eight at a time; the SDK's `useViewerSkills`
   starts the next content page from a quick read without content (its cursor),
   at most two content pages and one cursor read at a time so a large inventory
