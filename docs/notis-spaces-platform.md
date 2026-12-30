@@ -3308,7 +3308,7 @@ Supabase MCP `execute_sql` actions are not read-only merely because their text s
 Platform authoring uses `server.lib.space_sql_reads.compile_template` before source packaging to produce
 a versioned, canonical read envelope. Space authors reach it through `notis spaces verify`: the CLI sends each
 action whose query starts with a read header line to `POST /portal_spaces/sql-reads` (`author_read`), which compiles
-a header line plus plain SELECT with that header's envelope (v3, v4 or v5) and checks an already compiled read for
+a header line plus plain SELECT with that header's envelope (v3, v4, v5 or v6) and checks an already compiled read for
 every input combination as its grant would; the CLI verifies and publishes the compiled manifest in memory, so
 the source keeps the plain query. Its complete SQL participates in source, template, grant and invocation
 digests; execution never silently wraps a different query. Changed templates require rebuilding and verifying
@@ -3327,8 +3327,21 @@ collation (`casecollid`) pass the same catalog checks as every other node, and i
 reviewed builtins. Simple `CASE x WHEN` (`CASETESTEXPR`) stays refused. Versions 1 to 4 keep their exact bytes
 and still refuse any table with a CASE index; a read needs a new v5 grant to read one.
 
+v6 reads through the publisher's own connected account (`SUPABASE_MCP_EXECUTE_SQL`, or a saved Supabase server
+that is not read-only), so a Space needs no second, read-only server. It is v5 without the two checks that the
+database role is `supabase_read_only_user`: that account signs in as its own role. It also admits the stock
+`btree_gin` 1.3 uuid class and extended statistics whose expressions pass the index-tree checks. READ then rests on the reviewed
+SELECT language, the read-only transaction, the relation guards and the grant, which seals the account, one
+project and the exact query as a read (`_account_sql_proof`). The project is a fixed value of the template or of
+the saved address, never an input and never both. Any other statement on the same tool stays a write, and v1 to
+v5 still require a server saved as read-only, whose database role is one more barrier.
+Because that role can do more, v6 alone also refuses what PostgreSQL runs as a call without its syntax
+(`(x).f`, `alias.f` on a function in `FROM`, `operator(schema.op)` before a subquery: `refuse_hidden_calls`) and any table
+whose row type or enum column types carry a custom cast or operator class. It turns `constraint_exclusion` off, because planning a `UNION ALL`
+would otherwise run the tables' CHECK functions, and requires `standard_conforming_strings`.
+
 The envelope uses a read-only transaction and a fixed `pg_catalog` search path. Before the application query,
-it checks the current role and supported relation, type and index behavior. Only the compiler's reviewed SQL
+it checks the session settings, supported relation, type and index behavior and, for v1 to v5, the current role. Only the compiler's reviewed SQL
 forms qualify; unsupported functions, casts, explicit sort operators and relation behavior fail closed.
 SQL text with a null character, or a SELECT ending in an unterminated `--` comment, never qualifies, and the
 relation manifest escapes both comment markers, so PostgreSQL always parses the whole envelope as BEGIN READ ONLY,
@@ -3355,7 +3368,7 @@ The current version admits reviewed native index expressions and predicates, plu
 contract verified through catalog identity and callbacks—not arbitrary extensions or user-defined functions.
 Pure template-validation caching never replaces current grant, connection or provider-catalog checks.
 
-The pipe pins the issuer, exact template and Composio connection. A read-only
+The pipe pins the issuer, exact template and Composio connection. For v1 to v5, a read-only
 Supabase address must be registered as its own Custom MCP toolkit with
 `read_only=true` and database features; dispatch cannot rewrite the address of a
 Composio-bound connection. Authorize that exact binding before enabling reads.
