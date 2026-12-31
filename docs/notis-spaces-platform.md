@@ -140,7 +140,7 @@ keys is ignored. An active team relationship scopes Team Store listings.
 | Reviewed native Space/database tools | No plan entitlement | Hidden unless the surface allows them |
 | CLI Space source, build and publish commands | FREE | No billing gate |
 | Six native skill-management tools | FREE | Skills are an all-tier entitlement |
-| Nine native automation-management tools | PRO+ (an Editor acting on a linked automation: its owner's plan) | Canonical `automations` entitlement response; `automation_owner_plan_required` for a lapsed owner |
+| Nine native automation-management tools | PRO+ (an Editor reading a linked automation: none) | Canonical `automations` entitlement response |
 | Cloud Computer shell/files | PRO | Canonical `cloud_computer` entitlement response |
 | Notis-builds-it-for-you (sandbox authoring chat) | PRO | Canonical `cloud_computer` entitlement response |
 
@@ -1387,28 +1387,24 @@ record-only, filtered, preview and named-action capabilities never become
 whole-database delegations. A link keeps the same data, schema, creator and
 standalone policy, copies no provider grants and transfers no ownership.
 An Editor who reaches an automation through a link can find it
-(`LOCAL_NOTIS_LIST_AUTOMATIONS` marks it `access.via: space`, `runs_as_owner`) and read it. They can
-run it manually (`LOCAL_NOTIS_RUN_AUTOMATION`, Portal Test) only once its owner turned on
-`allow_editor_runs` ("Who can run it" on the automation's page, or
-`LOCAL_NOTIS_UPDATE_AUTOMATION`); it is off by default, only the owner can change it, and until then a
-run is refused with `automation_editor_runs_off`, again where every run is dispatched. An Editor never sees its bearer
+(`LOCAL_NOTIS_LIST_AUTOMATIONS` marks it `access.via: space`, `runs_as_owner`), read it, instructions
+included, and duplicate it into their own account. It is read only for them: changing, running and deleting
+it are its owner's alone and answer `automation_read_only` from the native tools and Portal Test. Every run
+is dispatched as `automations.user_id`; the shared dispatch refuses any other account. In the Portal the
+automation's address (`/automations/edit?id=`) opens for an Editor as a read-only page with Duplicate, while
+the Automations page stays the owner's. Reading needs no plan; the Editor's copy needs their own. A duplicate
+keeps `event_filter`, `autonomy_policy` and `untrusted_input`, and never a connection, channel account or
+webhook. An Editor never sees its bearer
 capabilities or connection details (webhook path and URL, setup claim token, provider trigger
-handles and configurations, delivery account, thread, last error): GET, LIST and UPDATE return an
-allowlisted Editor view (`EDITOR_VISIBLE_FIELDS`) while the owner sees everything. Shared manual
-run failures also withhold raw intake diagnostics and exceptions that may quote the owner's
-request or connection details; owner responses keep their existing diagnostics. The Portal
-Automations page stays the owner's, and an Editor's run gives them only its `run_id`; the owner's run
-history names the Editor who ran it (`invoked_by`). It still runs as its owner: the
-owner's identity, connections, delivery channel, plan and billing (A20). The Automations plan
-gate is checked on the owner, never the Editor (`automation_owner_plan_required` when the
-owner's plan lapses), the intake request records `AutomationInvocation` (owner, invoking
-Editor, Space and binding), and an Editor who lost the path gets `automation_not_found`
-(`server/lib/automation_access.py`). The Editor's own automations still need their own plan.
+handles and configurations, delivery account, thread, last error): GET and LIST return an
+allowlisted Editor view (`EDITOR_VISIBLE_FIELDS`) while the owner sees everything. An Editor who lost the
+path gets `automation_not_found` (`server/lib/automation_access.py`). An automation started by a change in a
+shared database still starts when an Editor makes that change: that is the trigger its owner chose.
 Every Space a Skill or automation sits in is one of these links, whether the Space
 source declared it or someone added it in the Portal or CLI, so any link can be
 removed the same way; the Portal shows no Space it cannot unlink.
-Removing the last reachable Skill or automation link keeps that resource standalone
-for the remover (an active automation is paused). A database cannot lose its last
+Removing the last reachable link of a Skill keeps it standalone for the remover. An automation goes back
+to the person it runs as, whoever removed the link, and is paused if it was active. A database cannot lose its last
 Space link: move it with one add plus one remove, or delete it. Every revision
 is checked, a stale one fails with nothing changed, and a retry with the same
 `request_id` returns the original result. When a content edit and a link change
