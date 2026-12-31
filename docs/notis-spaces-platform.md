@@ -1819,7 +1819,9 @@ database tools, then link them to the Space.
 
 ## Rendering Model
 
-Space views render as React components directly inside the portal's React tree.
+Space views render as React components directly inside the portal's React tree. A viewer with the
+`sandboxed_space_runtime` flag gets them in the [sandboxed runtime](#sandboxed-runtime) instead; the flag is
+off for everyone.
 
 The portal dynamically imports the app's ES module bundle, resolves the route component by its `export_name`, creates a dedicated `ShadowRoot` for the app surface, and renders the route into that shadow tree inside a `NotisProvider` with a real `NotisRuntime`. This gives apps:
 - instant route switching (no document reload)
@@ -1841,6 +1843,60 @@ the document-scoped `notis:bulk-actions-layout` event. The Portal validates and
 measures connected toolbar elements, aggregates their offsets, and owns the global
 launcher CSS variable. SDK/app code never writes document-root styles; cleanup
 also reports inactive toolbars after their shadow-root content is detached.
+
+---
+
+## Sandboxed runtime
+
+With the `sandboxed_space_runtime` flag on for a signed-in viewer, a Space's compiled code runs in an iframe with an
+opaque origin instead of the Portal's page, so it cannot read the session, cookies, `window.notisNative` or
+`window.electronAPI`, nor send a signed-in request. Without a flag row, or when the flag cannot be read, nothing changes.
+Sites and links always run as before: their host already holds no session.
+
+- **Who decides.** The server, in the answer that carries the Space: `runtime_descriptor.host.runtime_boundary` is
+  `sandbox` or `component` (`server/lib/space_presentation.py`). The Portal never asks for the flag itself, so the code
+  cannot run in the page while a flag is still loading.
+- **No way back.** A sandbox that fails (runtime host down, bundle error, a frame ended for abuse) shows the view's
+  usual error with Retry. It never runs the Space in the page.
+- **The shell.** One static page with React, `@notis/sdk` and the toolkit
+  (`portal/src/lib/spaceSandbox/shell.tsx`, built by `portal/scripts/build-space-runtime.mjs`), served as
+  [Sites hosting](sites-hosting.md#sandboxed-space-runtime) says. Its policy is
+  `portal/src/lib/spaceSandbox/policy.json`: no connection to any host, no evaluated text, https images, media and
+  frames. It does nothing when it has a real origin or no parent.
+- **The bridge.** `SandboxedSpaceView` reads the bundle, hands the frame one `MessagePort` and keeps every credential.
+  Each SDK transport is a named call (`protocol.ts`) that `hostBridge.ts` checks (envelope, size, depth, rate,
+  declaration in the Space's descriptor, this frame's Space) and passes to the page's own Space runtime; the server
+  then authorises it as always. Windows of the host open, and a message to the person's agent is sent, only from a press inside the frame. A browser
+  keeps one press for the whole page and lets a frame take the focus, so `hostPresence.ts` tells the page's own presses
+  apart and gives the caret back to the page's field unless the person's own press or Tab moved it. A Space out of
+  sight never keeps the focus. A browser
+  tells the page nothing of a mouse inside a frame, so the frame lets the mouse through to the page while one of the
+  page's fields holds the caret, until it moves there. Chrome is getting a permission that forbids all of this
+  (`focus-without-user-activation`); the frame carries it wherever the browser knows it. A frame that floods, sends malformed messages, keeps taking
+  the focus, stops answering or navigates away is ended.
+- **A new SDK transport** works in the frame only once it is a method of `protocol.ts`, checked in `hostBridge.ts` and
+  offered in `frameRuntime.ts`. A new context field reaches the frame only once `hostState.ts` names it.
+
+Not in the frame yet, so the flag is not ready for people: the host-drawn record components (`DocumentPage`,
+`DocumentEditor`, `RecordProperties`, `HtmlFrame`, `ReportFrame`, `SpacePageFrame` say they are unavailable,
+`MarkdownEditor` is a plain field), comments on selected text and their anchors, Cloud Computer services, the
+presenter's second screen and full screen, and pane widths kept between visits. Links open in a new tab, `toSpace()` opens only the
+Space itself (`toNamedSpace()` opens the declared ones), and only Notis's own keys reach the page. The Space's keys, its Escape and its `?` sheet work inside the frame, which has
+its own keyboard engine.
+
+`node portal/scripts/audit-space-sandbox.mjs <bundle or folder>` lists what a compiled Space uses that the frame refuses.
+`npm run test:space-sandbox-browser` and `npm run test:space-sandbox-portal` (in `portal/`) check the boundary in Chrome.
+
+Limits that stay until browsers enforce that permission. Someone who moves the mouse onto or across a Space within five
+seconds of a click or a key in the page, then goes on typing without a click, can have the caret taken by that Space for
+those five seconds. With two Spaces in sight at once, one can take the caret from a field of the other: the page is told
+of neither. After a key in the page, a click or a scroll on a Space the mouse already rests on, without moving it, goes
+to the page, and a click on it within a quarter of a second of a key can lose the caret again five seconds later. On a
+touch screen, a tap into a field of the Space within five seconds of typing in the page may have to be
+repeated. A press in another embedded frame counts as one inside this Space unless that frame has the focus.
+
+A Space can still send its own data out: through an image or frame address, a link it opens, or its own address before
+the frame is ended. The sandbox protects the account, not what the Space was allowed to read.
 
 ---
 
@@ -1876,6 +1932,7 @@ Explicit tool declarations and `useTool` calls should use canonical tool names s
 | `useCloudComputerShell()` | `cloudComputer: 'shell'` Spaces: run a command (`cwd` is a folder or `{ space: '<relative path>' }` inside the Space folder; `detach: true` returns a `job_id` at once), upload a file (`{ path, content }` up to 1 MiB, or `{ file, dest: { space } }` of any size with `uploadProgress`), have the machine download a URL with `importUrl(url, { space })`, and read or stop a detached run with `jobStatus`, `jobLogs(id, { offset, maxBytes })` and `cancelJob` | `const { job_id } = await run('npm run build', { cwd: { space: '' }, detach: true })` |
 | `useCloudComputerJob(jobId, { pollMs? })` | Follow a detached run: polls its status and appends its log (2 s by default, paused while the page is hidden) until it ends, with `cancel()` and `refresh()` | `const { log, running, job, cancel } = useCloudComputerJob(jobId)` |
 | `useCloudComputerService(id, { waitSeconds? })` | Keep a service the Space declares (`cloudComputer: { access: 'shell', services: [...] }`) running while the page is visible: leases it every 30 s, lets it go when hidden or unmounted, fails after a bounded start (90 s by default) with `retry()`. `url(path)` and `fetch(path, init)` reach it through the gate with its pass; `mediaUrl(path)` gives a ten-minute link a media element opens (seeking included); `frameCode(path)` signs a frame in; `price` is the hourly price. When a start is refused only for the viewer's missing approval, `approvalRequired` is true and `allow()` opens the host prompt, then starts the service. `restoring` is true while the machine runs but is still restoring its files after a pause (the lease answers `starting` with `reason: 'restoring'`; it can take minutes). Show `<CloudComputerWaking service={result}>` (from `@notis/sdk/ui`) for the start, a restore, failure (Allow instead of Try again when only the approval is missing) and price in English and French, or `<CloudComputerFrame service="editor" path="/">` to show the service itself in a frame | `const preview = useCloudComputerService('preview')` |
+| `useSpaceStorage(key, initial)` | Small interface preferences of this person in this Space (a width, the last tab), kept by the host on this device and never shared between Spaces. JSON up to 8,192 characters a value, 64 keys and 65,536 characters in all; `set` and `remove` reject with a `SpaceStorageError` `code` past them. `available` is false on Sites and links, where a value lasts for the visit. Not for rows or secrets | `const width = useSpaceStorage('list-width', 320)` |
 | `useBackend()` | Make direct backend requests | `const { request } = useBackend()` |
 | `useCollectionInteractions(opts)` | Standardize active-item focus, multi-selection, marquee selection, shortcuts, and semantic bulk actions | `const collection = useCollectionInteractions({ items: notes, getId: (n) => n.id })` |
 | `useMultiSelect(opts)` | Deprecated one-minor compatibility wrapper; migrate to `useCollectionInteractions` | — |
@@ -3047,8 +3104,8 @@ layer stack).
   `ReactDOMClient`, `__ReactJSXRuntime`, `__NotisSDK` (the `@notis/sdk` namespace) and
   `__NotisSDKUI` (the `@notis/sdk/ui` namespace) from its own imports: the Portal in
   `portal/src/lib/hostGlobals.ts`, the Site in `portal/src/site/SiteHostGlobals.tsx`, the
-  verify renderer in `packages/view-renderer/src/host.tsx` and the local harness in
-  `packages/cli/src/space-harness-host.ts`.
+  verify renderer in `packages/view-renderer/src/host.tsx`, the [sandboxed runtime](#sandboxed-runtime) in
+  `portal/src/lib/spaceSandbox/shell.tsx` and the local harness in `packages/cli/src/space-harness-host.ts`.
 - **Linking.** `rewriteBundleImports` (`packages/sdk/src/bundleModule.ts`) replaces each
   bare import with a shim that exports the names of the live host namespace. A name or
   module the host lacks fails before the bundle runs with `client_update_required` and
