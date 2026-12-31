@@ -4,7 +4,7 @@ This is the canonical reference for Notis skill sync mechanics.
 
 Use this doc when the work is about:
 
-- publishing repo-maintained skills from `server/skills` to OpenAI and `curated_skills`
+- publishing repo-maintained skills from `server/skills` to `curated_skills` in Supabase
 - understanding channel-specific curated skill metadata for beta and production
 - debugging CLI-owned sync between Portal-managed skills and local agent folders
 - changing how local skills are pushed, pulled, written, deleted, or symlinked
@@ -22,7 +22,7 @@ Space-only Skill must not implicitly auto-mount it into every local agent.
 
 Notis has two separate skill sync systems:
 
-- Curated skill publishing sync: `server/skills/sync_notis_skills.py` packages repo-maintained and selected upstream skills, creates or versions OpenAI skills, and updates channel fields in `curated_skills`.
+- Curated skill publishing sync: `server/skills/sync_notis_skills.py` packages repo-maintained and selected upstream skills, computes deterministic bundle version hashes, and updates channel fields in `curated_skills`.
 - CLI local-agent sync: the npm CLI owns the engine that mirrors a signed-in user's Portal skills into local folders and maintains agent-specific symlinks for Notis, Claude Code, Cursor, and Codex. Electron bundles that same engine and acts only as its long-running scheduler.
 
 Do not mix these paths:
@@ -55,20 +55,19 @@ python3 server/skills/sync_notis_skills.py recorded --channel beta|production --
 
 Required environment:
 
-- `OPENAI_API_KEY` (for `sync`)
-- `SUPABASE_SUBDOMAIN` and `SUPABASE_SERVICE_KEY`, unless `--skill-ids` is used
+- `SUPABASE_SUBDOMAIN` and `SUPABASE_SERVICE_KEY`, unless `--skill-ids` is used for a dry-run preview
 
 `recorded` only reads: it prints the commit each published skill was last published from on that channel, and needs just the two Supabase values. The release uses it to work out which skills changed ([Automated Sync](#automated-sync)).
 
 Important flags:
 
 - `--channel beta|production` chooses which channel-specific fields are updated. A run only ever writes the fields for the one channel you pass (production also mirrors the legacy base fields, see [Channel Fields](#channel-fields)). There is no dev channel: the local dev stack reads beta's skills.
-- `--bootstrap` creates missing OpenAI skills and inserts or updates `curated_skills` rows when `openai_skill_id` is missing. **Required for the first publish of a brand-new skill** (which has no `curated_skills` row yet); after that, plain `sync` versions the existing skill. Bootstrap works on either channel: the insert seeds the `NOT NULL` base `skill_md`, so a first publish can go straight to `beta` without touching production. **The release never bootstraps** (see [Automated Sync](#automated-sync)).
+- `--bootstrap` inserts or updates `curated_skills` rows directly in Supabase. **Required for the first publish of a brand-new skill** (which has no `curated_skills` row yet); after that, plain `sync` versions the existing skill. Bootstrap works on either channel: the insert seeds the `NOT NULL` base `skill_md`, so a first publish can go straight to `beta` without touching production. **The release never bootstraps** (see [Automated Sync](#automated-sync)).
 - `--from claude` includes the upstream document skills from `anthropics/skills`: `docx`, `pdf`, `pptx`, and `xlsx`. Where git is missing (a Render job), they come from a pinned tarball of that repository (`ANTHROPICS_TARBALL_SHA` in the script) instead of a clone. The release does not publish them.
 - `--skip-unchanged` skips a skill whose folder is unchanged since the commit recorded for the channel. It needs git and a work tree, so it refuses to run without them; the release never passes it and publishes the exact list CI computed instead.
-- `--skill-ids name:skill_id,...` syncs against explicit OpenAI skill ids without querying Supabase.
+- `--skill-ids name:id,...` lists explicit skill names for read-only preview without querying Supabase.
 - `--source-sha <sha>` records the source commit alongside the channel sync metadata.
-- `--dry-run` builds the intended sync plan without writing to OpenAI or Supabase.
+- `--dry-run` builds the intended sync plan without writing to Supabase.
 
 The script discovers repo-maintained skills dynamically: **every `server/skills/<name>/` folder that contains a `SKILL.md`** (`discover_repo_skills`). Adding a new skill folder makes it syncable with no script edit. A subset — `DEFAULT_OUR_SKILLS` in the script — is marked `is_default = true` on bootstrap, which auto-installs it for eligible users; experimental/opt-in skills are intentionally left out of that set.
 
@@ -96,7 +95,7 @@ Per-curated-skill requirements are additional constraints; they do not replace
 the baseline.
 
 The sync validates both fields against canonical metadata before publishing a
-new OpenAI version. See [Notis Skills Lifecycle → Gate a curated skill on a
+new version. See [Notis Skills Lifecycle → Gate a curated skill on a
 feature flag](./notis-skills-lifecycle.md#gate-a-curated-skill-on-a-feature-flag)
 for the full mechanism and deploy ordering.
 
@@ -132,18 +131,16 @@ Then `hydrate_curated_skill_row` uses that channel's field **if set**, otherwise
 When syncing an existing curated skill, the script:
 
 1. Packages the skill folder as a zip rooted at the skill name.
-2. Creates a new OpenAI skill version.
-3. Sets the OpenAI default version only for the `production` channel.
-4. Updates the channel-specific `curated_skills` fields.
+2. Computes a deterministic positive integer version string from the SHA-256 hash of the zip entries (compatible with both integer and text channel columns).
+3. Updates the channel-specific `curated_skills` fields (and mirrors the legacy base fields on `production`).
 
 When bootstrapping a missing curated skill, the script:
 
-1. Creates the OpenAI skill.
-2. Stores the returned `openai_skill_id`.
-3. Writes the channel-specific `skill_md` and version fields, plus the base
+1. Computes the deterministic bundle version hash.
+2. Writes the channel-specific `skill_md` and version fields, plus the base
    `skill_md` (so the `NOT NULL` constraint is satisfied on any channel),
    `required_feature_flag`, `required_entitlements`, `category`, `is_default`,
-   and `sort_order`.
+   and `sort_order` with `openai_skill_id = None`.
 
 For upstream `skill-creator`, the sync script renames it to `notis-skill-creator` and adapts the upstream packaging instructions to the Notis create-skill flow.
 
@@ -159,7 +156,7 @@ The release run shows one line for skills and one for voice: published, unchange
 
 The release only versions skills that already have a `curated_skills` row. It never passes `--bootstrap` (bootstrap a brand-new skill by hand once, see the flags above) or `--skip-unchanged`, and it does not publish the upstream `anthropics/skills` skills.
 
-`.github/workflows/post-release-catch-up.yml` ("catch up now") is the one manual run that publishes: it does the same for the commit an environment serves right now, and refuses a release that is still deploying or a worker build newer than the live release. `.github/workflows/sync-curated-skills.yml` is only a read-only preview: it validates the selected skills at an exact commit, holds no credentials and contacts neither OpenAI nor Supabase. See [Releases](ci.md#releases) for when the release publishes.
+`.github/workflows/post-release-catch-up.yml` ("catch up now") is the one manual run that publishes: it does the same for the commit an environment serves right now, and refuses a release that is still deploying or a worker build newer than the live release. `.github/workflows/sync-curated-skills.yml` is only a read-only preview: it validates the selected skills at an exact commit, holds no credentials and contacts no external service. See [Releases](ci.md#releases) for when the release publishes.
 
 Frontmatter validation imports the server entitlement catalog, which pulls in the billing stack, so the sync needs the full server requirements; the Temporal worker build installs them. From August to October 2026 the CI sync job installed only three packages, the script crashed on that import, and the default shell hid the crash, so runs passed while syncing nothing. After a long gap, compare `curated_skills.openai_skill_version_<channel>` with the release history instead of trusting a green run.
 
@@ -648,10 +645,8 @@ cleanup behavior.
 For each local skill, the backend:
 
 1. Normalizes the bundle or builds one from `SKILL.md`.
-2. Creates or versions the OpenAI skill.
-3. Uploads the skill bundle to storage.
-4. Writes `skill_md`, `skill_folder_hash`, `skill_bundle_storage_path`, and metadata to `skills`.
-5. Sets the OpenAI default version after updating an existing skill.
+2. Uploads the skill bundle to storage.
+3. Writes `skill_md`, `skill_folder_hash`, `skill_bundle_storage_path`, and metadata to `skills`.
 
 Existing local skills with unchanged folder hashes are not re-versioned. The backend may still backfill missing bundle storage or refresh metadata.
 
@@ -687,5 +682,5 @@ When curated content looks stale:
 
 1. Confirm the relevant channel fields in `curated_skills`.
 2. Confirm `resolve_curated_skill_channel` chooses the expected channel for the environment and user.
-3. For production, confirm the OpenAI default version was updated.
+3. For production, confirm the base `skill_md` and `openai_skill_version` fields were mirrored in `curated_skills`.
 4. Re-run the focused sync tests before changing channel-resolution behavior.

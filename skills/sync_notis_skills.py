@@ -1,5 +1,5 @@
 """
-Skills sync CLI: push repo-maintained and anthropics skills to OpenAI.
+Skills sync CLI: publish repo-maintained and anthropics skills to Supabase curated_skills.
 
 Repo-maintained skills are zipped from server/skills/<name>/.
 Anthropics skills (docx, pdf, pptx, xlsx) are cloned to temp and zipped from there.
@@ -8,7 +8,7 @@ Usage:
   python server/skills/sync_notis_skills.py sync [skill ...] --channel beta|production
   python server/skills/sync_notis_skills.py recorded --channel beta|production --json
 
-sync requires OPENAI_API_KEY and SUPABASE_SUBDOMAIN, SUPABASE_SERVICE_KEY (or --skill-ids).
+sync requires SUPABASE_SUBDOMAIN and SUPABASE_SERVICE_KEY (or --skill-ids for dry-run preview).
 recorded prints the commit each published skill was last published from on a channel; it
 needs only SUPABASE_SUBDOMAIN and SUPABASE_SERVICE_KEY. There is no dev channel: the local
 dev stack reads beta's skills.
@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import re
@@ -271,18 +272,47 @@ def get_skills_dir(cli_skills_dir: str | None) -> str:
     return os.path.join(_SERVER_ROOT, "skills")
 
 
+def skill_bundle_version(zip_path: str) -> str:
+    """Return a deterministic positive 31-bit integer version string for a packaged skill bundle.
+
+    Numeric strings fit both the text channel columns
+    (``openai_skill_version_beta`` / ``openai_skill_version_production``) and
+    the legacy integer mirror column (``curated_skills.openai_skill_version``).
+    """
+    digest = hashlib.sha256()
+    if zipfile.is_zipfile(zip_path):
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            for entry_name in sorted(zf.namelist()):
+                digest.update(entry_name.encode("utf-8"))
+                digest.update(b"\0")
+                digest.update(zf.read(entry_name))
+                digest.update(b"\0")
+    else:
+        with open(zip_path, "rb") as handle:
+            digest.update(handle.read())
+    numeric_version = (int.from_bytes(digest.digest()[:4], "big") % 2_000_000_000) + 1
+    return str(numeric_version)
+
+
+def _is_published_curated_row(row: dict, channel: str | None = None) -> bool:
+    """True when a curated_skills row has published content (or legacy OpenAI id)."""
+    if (row.get("skill_md") or "").strip():
+        return True
+    if channel and (row.get(get_curated_skill_channel_field("skill_md", channel)) or "").strip():
+        return True
+    return bool(row.get("openai_skill_id"))
+
+
 def fetch_curated_skills(supabase, skill_names: list[str] | None, channel: str | None = None) -> list[dict]:
-    """Return curated_skills rows with name, openai_skill_id, id (and the channel's
-    recorded source SHA when a channel is given). Only rows that have openai_skill_id."""
-    fields = "id, name, openai_skill_id"
+    """Return published curated_skills rows with id, name, openai_skill_id, skill_md
+    (and the channel's recorded source SHA when a channel is given)."""
+    fields = "id, name, openai_skill_id, skill_md"
     if channel:
-        fields += ", " + get_curated_skill_channel_field("openai_skill_source_sha", channel)
-    result = (
-        supabase.table("curated_skills")
-        .select(fields)
-        .not_.is_("openai_skill_id", "null")
-        .execute()
-    )
+        fields += (
+            ", " + get_curated_skill_channel_field("skill_md", channel)
+            + ", " + get_curated_skill_channel_field("openai_skill_source_sha", channel)
+        )
+    result = supabase.table("curated_skills").select(fields).execute()
     rows = result.data or []
     if skill_names:
         names_set = {canonical_repo_skill_name(name) for name in skill_names}
@@ -291,6 +321,8 @@ def fetch_curated_skills(supabase, skill_names: list[str] | None, channel: str |
 
     normalized_rows = []
     for row in rows:
+        if not _is_published_curated_row(row, channel):
+            continue
         canonical_name = canonical_repo_skill_name(row["name"])
         if names_set and canonical_name not in names_set:
             continue
@@ -346,7 +378,7 @@ def run_recorded(channel: str, json_output: bool) -> int:
 
 
 def fetch_curated_skills_any(supabase, skill_names: list[str]) -> dict[str, dict]:
-    """Return curated_skills rows by name (including null openai_skill_id). Returns {name: row}."""
+    """Return curated_skills rows by name (including unpublished rows). Returns {name: row}."""
     result = supabase.table("curated_skills").select("id, name, openai_skill_id, description, category, sort_order").execute()
     rows = result.data or []
     names_set = {canonical_repo_skill_name(name) for name in skill_names}
@@ -367,7 +399,7 @@ def description_from_skill_md(skill_md: str | None, name: str) -> str:
 
 
 def parse_skill_ids(flag_value: str) -> dict[str, str]:
-    """Parse --skill-ids docx:skill_abc,pdf:skill_def into {name: openai_skill_id}."""
+    """Parse --skill-ids docx:skill_abc,pdf:skill_def into {name: id}."""
     out = {}
     for part in flag_value.split(","):
         part = part.strip()
@@ -406,62 +438,76 @@ def validated_access_metadata(
 
 async def push_skill(
     name: str,
-    openai_skill_id: str,
     zip_path: str,
     skill_md: str | None,
     channel: str,
-    openai_api_key: str,
     supabase,
     dry_run: bool,
     source_sha: str | None,
+    *,
+    curated_row_id: str | None = None,
+    openai_skill_id: str | None = None,
 ):
-    """Create new version, set default, update curated_skills. Returns (success, version or None)."""
-    from server.lib.skills_api import create_skill_version, update_skill_default_version
-
+    """Update curated_skills in Supabase with a deterministic bundle version hash. Returns (success, version or None)."""
     feature_flag, required_entitlements = validated_access_metadata(name, skill_md)
     if dry_run:
         return True, None
 
-    version_result = await create_skill_version(openai_api_key, openai_skill_id, zip_path)
-    if not version_result:
+    if not supabase:
+        print(f"Error: Supabase client is required to publish curated skill '{name}'", file=sys.stderr)
         return False, None
-    version = version_result["version"]
+    if not skill_md:
+        print(f"Error: curated skill '{name}' has no SKILL.md content to publish", file=sys.stderr)
+        return False, None
 
-    if channel == "production":
-        ok = False
-        # Delay before setting default (API may need time to index the new version); retry once on failure
-        for attempt in range(2):
-            await asyncio.sleep(5 if attempt == 0 else 8)
-            ok = await update_skill_default_version(openai_api_key, openai_skill_id, str(version))
-            if ok:
-                break
-        if not ok:
-            return False, version
+    version = skill_bundle_version(zip_path)
 
-    if skill_md and supabase:
-        update_fields = build_curated_skill_channel_update_fields(
-            channel,
-            skill_md=skill_md,
-            openai_skill_version=str(version),
-            source_sha=source_sha,
-            mirror_legacy_production=True,
-        )
-        # Also sync category in case it was corrected
-        if name in ANTHROPICS_SKILL_NAMES:
-            update_fields["category"] = "Documents"
-        elif name in OUR_SKILLS:
-            update_fields["category"] = "Notis"
-        update_fields["name"] = name
-        extracted_description = _description_from_skill_md(skill_md, "")
-        if extracted_description:
-            update_fields["description"] = extracted_description
-        # Frontmatter is the source of truth for independent visibility and
-        # billing policy. Omitted entitlements normalize to no extra gate;
-        # legacy `skills` entries are dropped because Skills are all-tier.
-        update_fields["required_feature_flag"] = feature_flag
-        update_fields["required_entitlements"] = required_entitlements
-        supabase.table("curated_skills").update(update_fields).eq("openai_skill_id", openai_skill_id).execute()
+    update_fields = build_curated_skill_channel_update_fields(
+        channel,
+        skill_md=skill_md,
+        openai_skill_version=version,
+        source_sha=source_sha,
+        mirror_legacy_production=True,
+    )
+    # Also sync category in case it was corrected
+    if name in ANTHROPICS_SKILL_NAMES:
+        update_fields["category"] = "Documents"
+    elif name in OUR_SKILLS:
+        update_fields["category"] = "Notis"
+    update_fields["name"] = name
+    extracted_description = _description_from_skill_md(skill_md, "")
+    if extracted_description:
+        update_fields["description"] = extracted_description
+    # Frontmatter is the source of truth for independent visibility and
+    # billing policy. Omitted entitlements normalize to no extra gate;
+    # legacy `skills` entries are dropped because Skills are all-tier.
+    update_fields["required_feature_flag"] = feature_flag
+    update_fields["required_entitlements"] = required_entitlements
+    query = supabase.table("curated_skills").update(update_fields)
+    if curated_row_id:
+        query = query.eq("id", curated_row_id)
+    elif openai_skill_id:
+        query = query.eq("openai_skill_id", openai_skill_id)
+    else:
+        query = query.eq("name", name)
+    response = query.execute()
+    updated_rows = getattr(response, "data", None)
+    if not _has_confirmed_curated_rows(updated_rows, expected_id=curated_row_id, expected_name=name):
+        print(f"Error: curated_skills update for '{name}' returned no valid matching row", file=sys.stderr)
+        return False, None
     return True, version
+
+
+def _has_confirmed_curated_rows(rows, *, expected_id: str | None = None, expected_name: str | None = None) -> bool:
+    if not isinstance(rows, list) or len(rows) == 0:
+        return False
+    if not all(isinstance(row, dict) and (bool(row.get("id")) or bool(row.get("name"))) for row in rows):
+        return False
+    if expected_id:
+        return any(row.get("id") == expected_id for row in rows)
+    if expected_name:
+        return any(row.get("name") == expected_name for row in rows)
+    return True
 
 
 _COMMIT_SHA = re.compile(r"^[0-9a-f]{40}$")
@@ -607,11 +653,6 @@ async def run_sync(
     the source SHA last recorded for this channel is reported as skipped instead of
     publishing a new version (a new version changes every Space draft holding it).
     """
-    openai_api_key = os.getenv("OPENAI_API_KEY")
-    if not openai_api_key:
-        print("Error: OPENAI_API_KEY is required", file=sys.stderr)
-        return 1
-
     if channel not in CURATED_SKILL_CHANNELS:
         print(f"Error: unsupported channel '{channel}'", file=sys.stderr)
         return 1
@@ -625,6 +666,10 @@ async def run_sync(
     if skill_names:
         skill_names = [canonical_repo_skill_name(name) for name in skill_names]
 
+    if skill_ids_flag and not dry_run:
+        print("Error: --skill-ids is only supported with --dry-run (Supabase is required to publish curated skills)", file=sys.stderr)
+        return 1
+
     supabase = None
     if not skill_ids_flag:
         try:
@@ -632,7 +677,7 @@ async def run_sync(
             subdomain = os.getenv("SUPABASE_SUBDOMAIN")
             service_key = os.getenv("SUPABASE_SERVICE_KEY")
             if not subdomain or not service_key:
-                print("Error: SUPABASE_SUBDOMAIN and SUPABASE_SERVICE_KEY are required (or use --skill-ids)", file=sys.stderr)
+                print("Error: SUPABASE_SUBDOMAIN and SUPABASE_SERVICE_KEY are required (or use --skill-ids with --dry-run)", file=sys.stderr)
                 return 1
             supabase = create_client(f"https://{subdomain}.supabase.co", service_key)
         except Exception as e:
@@ -650,14 +695,18 @@ async def run_sync(
         print("No skills to sync (no matching skills).", file=sys.stderr)
         return 0
 
-    # Bootstrap: create in OpenAI and insert/update curated_skills when openai_skill_id is missing
+    # Bootstrap: insert or update curated_skills rows directly in Supabase.
     if bootstrap and supabase:
         curated_by_name = fetch_curated_skills_any(supabase, skills_to_sync)
         curated = []
         for name in skills_to_sync:
             row = curated_by_name.get(name)
-            sid = row.get("openai_skill_id") if row else None
-            curated.append({"name": name, "openai_skill_id": sid, "id": row["id"] if row else None})
+            curated.append({
+                "name": name,
+                "openai_skill_id": row.get("openai_skill_id") if row else None,
+                "id": row["id"] if row else None,
+                "bootstrap": True,
+            })
     elif skill_ids_flag:
         id_map = parse_skill_ids(skill_ids_flag)
         id_map = {canonical_repo_skill_name(n): sid for n, sid in id_map.items()}
@@ -665,7 +714,7 @@ async def run_sync(
     else:
         curated = fetch_curated_skills(supabase, skill_names or None, channel)
         if not curated:
-            print("No skills to sync (no curated_skills with openai_skill_id). Use --bootstrap to create them.", file=sys.stderr)
+            print("No skills to sync (no published curated_skills rows). Use --bootstrap to create them.", file=sys.stderr)
             return 0
         # Filter to only skills we're syncing
         names_set = set(skills_to_sync)
@@ -679,7 +728,6 @@ async def run_sync(
     results = []
     temp_zips = []
     anthropics_repo = None
-    from server.lib.skills_api import create_skill as openai_create_skill
 
     try:
         for row in curated:
@@ -709,6 +757,10 @@ async def run_sync(
                 results.append({"name": name, "ok": False, "error": f"Unknown skill: {name}"})
                 continue
 
+            if not isinstance(skill_md, str) or not skill_md.strip():
+                results.append({"name": name, "ok": False, "error": "Missing SKILL.md content"})
+                continue
+
             try:
                 required_feature_flag, required_entitlements = validated_access_metadata(
                     name,
@@ -721,35 +773,30 @@ async def run_sync(
             # Validated first, so an unchanged skill still fails on metadata the
             # current catalog no longer accepts.
             recorded_sha = row.get(get_curated_skill_channel_field("openai_skill_source_sha", channel))
-            if (skip_unchanged and name in OUR_SKILLS and openai_skill_id
+            if (skip_unchanged and name in OUR_SKILLS and not row.get("bootstrap")
                     and skill_dir_unchanged_since(skill_path, recorded_sha, source_sha)):
                 results.append({"name": name, "ok": True, "version": None, "skipped": "unchanged", "recorded_source_sha": recorded_sha})
                 continue
 
-            if openai_skill_id:
+            if not row.get("bootstrap"):
                 success, version = await push_skill(
                     name,
-                    openai_skill_id,
                     zip_path,
                     skill_md,
                     channel,
-                    openai_api_key,
                     supabase,
                     dry_run,
                     source_sha,
+                    curated_row_id=row.get("id"),
+                    openai_skill_id=openai_skill_id,
                 )
                 results.append({"name": name, "ok": success, "version": version})
             else:
-                # Bootstrap: create skill in OpenAI, then insert or update curated_skills
+                # Bootstrap: insert or update curated_skills directly in Supabase.
                 if dry_run:
                     results.append({"name": name, "ok": True, "version": None})
                     continue
-                create_result = await openai_create_skill(openai_api_key, zip_path)
-                if not create_result:
-                    results.append({"name": name, "ok": False, "error": "OpenAI create_skill failed"})
-                    continue
-                new_id = create_result["skill_id"]
-                new_version = create_result.get("version")
+                new_version = skill_bundle_version(zip_path)
                 desc = description_from_skill_md(skill_md, name)
                 if name in ANTHROPICS_SKILL_NAMES:
                     category = "Documents"
@@ -761,14 +808,13 @@ async def run_sync(
                 channel_fields = build_curated_skill_channel_update_fields(
                     channel,
                     skill_md=skill_md or "",
-                    openai_skill_version=str(new_version) if new_version is not None else None,
+                    openai_skill_version=new_version,
                     source_sha=source_sha,
                     mirror_legacy_production=True,
                 )
                 if row.get("id"):
-                    supabase.table("curated_skills").update({
+                    bootstrap_response = supabase.table("curated_skills").update({
                         "name": name,
-                        "openai_skill_id": new_id,
                         "description": desc,
                         "category": category,
                         "is_default": is_default,
@@ -778,11 +824,11 @@ async def run_sync(
                         **channel_fields,
                     }).eq("id", row["id"]).execute()
                 else:
-                    supabase.table("curated_skills").insert({
+                    bootstrap_response = supabase.table("curated_skills").insert({
                         "name": name,
                         "description": desc,
                         "category": category,
-                        "openai_skill_id": new_id,
+                        "openai_skill_id": None,
                         "is_default": is_default,
                         "sort_order": sort_order,
                         "required_feature_flag": required_feature_flag,
@@ -794,7 +840,15 @@ async def run_sync(
                         "skill_md": skill_md or "",
                         **channel_fields,
                     }).execute()
-                results.append({"name": name, "ok": True, "version": new_version})
+                written_rows = getattr(bootstrap_response, "data", None)
+                if not _has_confirmed_curated_rows(
+                    written_rows,
+                    expected_id=row.get("id"),
+                    expected_name=name,
+                ):
+                    results.append({"name": name, "ok": False, "error": "curated_skills write returned no valid matching row"})
+                else:
+                    results.append({"name": name, "ok": True, "version": new_version})
     finally:
         for p in temp_zips:
             try:
@@ -820,9 +874,9 @@ async def run_sync(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Skills sync CLI: push skills to OpenAI")
+    parser = argparse.ArgumentParser(description="Skills sync CLI: publish curated skills to Supabase")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    sync_parser = subparsers.add_parser("sync", help="Push skills to OpenAI (create new versions)")
+    sync_parser = subparsers.add_parser("sync", help="Publish curated skills to Supabase")
     sync_parser.add_argument(
         "skills",
         nargs="*",
@@ -841,7 +895,7 @@ def main() -> int:
     )
     sync_parser.add_argument("--json", action="store_true", help="Output JSON summary")
     sync_parser.add_argument("--skills-dir", help="Override skills directory path")
-    sync_parser.add_argument("--dry-run", action="store_true", help="Do not push, only show what would be synced")
+    sync_parser.add_argument("--dry-run", action="store_true", help="Do not publish, only show what would be synced")
     sync_parser.add_argument(
         "--channel",
         choices=CURATED_SKILL_CHANNELS,
@@ -860,12 +914,12 @@ def main() -> int:
     sync_parser.add_argument(
         "--skill-ids",
         metavar="name:id,...",
-        help="Fallback: map skill name to openai_skill_id when Supabase unavailable",
+        help="Fallback: list skill names for dry-run preview when Supabase is unavailable",
     )
     sync_parser.add_argument(
         "--bootstrap",
         action="store_true",
-        help="Create skills in OpenAI and insert/update curated_skills when openai_skill_id is missing",
+        help="Insert or update curated_skills rows directly when bootstrapping new skills",
     )
     recorded_parser = subparsers.add_parser(
         "recorded",
