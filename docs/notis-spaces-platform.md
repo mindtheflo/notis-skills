@@ -1387,14 +1387,18 @@ record-only, filtered, preview and named-action capabilities never become
 whole-database delegations. A link keeps the same data, schema, creator and
 standalone policy, copies no provider grants and transfers no ownership.
 An Editor who reaches an automation through a link can find it
-(`LOCAL_NOTIS_LIST_AUTOMATIONS` marks it `access.via: space`, `runs_as_owner`), read it and
-run it manually (`LOCAL_NOTIS_RUN_AUTOMATION`, Portal Test), but never sees its bearer
+(`LOCAL_NOTIS_LIST_AUTOMATIONS` marks it `access.via: space`, `runs_as_owner`) and read it. They can
+run it manually (`LOCAL_NOTIS_RUN_AUTOMATION`, Portal Test) only once its owner turned on
+`allow_editor_runs` ("Who can run it" on the automation's page, or
+`LOCAL_NOTIS_UPDATE_AUTOMATION`); it is off by default, only the owner can change it, and until then a
+run is refused with `automation_editor_runs_off`, again where every run is dispatched. An Editor never sees its bearer
 capabilities or connection details (webhook path and URL, setup claim token, provider trigger
 handles and configurations, delivery account, thread, last error): GET, LIST and UPDATE return an
 allowlisted Editor view (`EDITOR_VISIBLE_FIELDS`) while the owner sees everything. Shared manual
 run failures also withhold raw intake diagnostics and exceptions that may quote the owner's
 request or connection details; owner responses keep their existing diagnostics. The Portal
-Automations page stays the owner's, and an Editor's run gives them only its `run_id`. It still runs as its owner: the
+Automations page stays the owner's, and an Editor's run gives them only its `run_id`; the owner's run
+history names the Editor who ran it (`invoked_by`). It still runs as its owner: the
 owner's identity, connections, delivery channel, plan and billing (A20). The Automations plan
 gate is checked on the owner, never the Editor (`automation_owner_plan_required` when the
 owner's plan lapses), the intake request records `AutomationInvocation` (owner, invoking
